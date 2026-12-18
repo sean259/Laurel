@@ -18,7 +18,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const { name, game, format, teamSize, registrationOpen, visibility, participants, previousParticipants } = parsed.data;
+  const { name, game, format, teamSize, registrationOpen, visibility, maxEntries, registrationClosesAt, participants, previousParticipants } =
+    parsed.data;
+  const closesAt = registrationClosesAt ? new Date(registrationClosesAt) : registrationClosesAt; // Date, null (clear) or undefined
+  if (closesAt && closesAt <= new Date()) {
+    return NextResponse.json({ error: "Pick a closing time in the future" }, { status: 400 });
+  }
 
   const tournament = await db.tournament.findUnique({
     where: { id },
@@ -43,6 +48,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (nowPrivate && registrationOpen) {
     return NextResponse.json({ error: PRIVATE_SIGNUPS_ERROR }, { status: 409 });
   }
+  // Reopening sign-ups after the close time passed would close again at once, so the old time is cleared.
+  const staleClose =
+    registrationOpen === true &&
+    closesAt === undefined &&
+    tournament.registrationClosesAt !== null &&
+    tournament.registrationClosesAt <= new Date();
   if (format && format !== tournament.format && !draft) {
     return NextResponse.json({ error: "Reset the tournament to draft to change the format" }, { status: 409 });
   }
@@ -64,6 +75,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
         ...(game !== undefined && { game: game || null }),
         ...(registrationOpen !== undefined && { registrationOpen }),
         ...(visibility !== undefined && { visibility }),
+        ...(maxEntries !== undefined && { maxEntries }),
+        ...(closesAt !== undefined && { registrationClosesAt: closesAt }),
+        ...(staleClose && { registrationClosesAt: null }),
         ...(nowPrivate && { registrationOpen: false }),
         ...(draft && format && { format }),
         ...(draft && teamSize && { teamSize }),

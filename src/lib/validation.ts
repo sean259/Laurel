@@ -14,6 +14,10 @@ export const minPlayers = (size: number) => (size > 1 ? size * 2 : 2);
 export const visibility = z.enum(["PUBLIC", "UNLISTED", "PRIVATE"]);
 export const PRIVATE_SIGNUPS_ERROR = "Private tournaments can't take sign-ups. Make it unlisted to share a sign-up link.";
 
+// Sign-up limits. null clears a limit. The close time is an ISO date-time (the browser converts local time).
+const maxEntries = z.number().int().min(2, "Allow at least 2 spots").max(MAX_ENTRIES, `At most ${MAX_ENTRIES} spots`).nullable();
+const registrationClosesAt = z.string().datetime({ offset: true, message: "Enter a valid date and time" }).nullable();
+
 export const createTournamentSchema = z
   .object({
     name,
@@ -41,6 +45,8 @@ export const updateTournamentSchema = z.object({
   teamSize: teamSize.optional(),
   registrationOpen: z.boolean().optional(),
   visibility: visibility.optional(),
+  maxEntries: maxEntries.optional(),
+  registrationClosesAt: registrationClosesAt.optional(),
   participants: participants.optional(),
   /** The list the editor started from. If it no longer matches, someone signed up meanwhile. */
   previousParticipants: participants.optional(),

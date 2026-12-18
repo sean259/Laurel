@@ -6,6 +6,8 @@ import { Badge } from "@/components/atoms/Badge";
 import { ButtonLink } from "@/components/atoms/Button";
 import { JoinForm } from "@/components/organisms/JoinForm";
 import { CenteredPanel } from "@/components/templates/CenteredPanel";
+import { LocalTime } from "@/components/molecules/LocalTime";
+import { SIGNUP_CLOSED_MESSAGES, signupState } from "@/lib/signups";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +32,7 @@ export default async function JoinPage({ params }: Props) {
   if (!t || t.visibility === "PRIVATE") notFound();
   const teams = t.teamSize > 1;
   const signedUp = teams ? t._count.players : t._count.participants;
-  const open = t.status === "DRAFT" && t.registrationOpen;
+  const state = signupState(t, signedUp);
 
   return (
     <CenteredPanel
@@ -44,18 +46,32 @@ export default async function JoinPage({ params }: Props) {
             <Badge tone="outline">{teams ? `${t.teamSize}v${t.teamSize}, random teams` : "Solo"}</Badge>
           </div>
           <p className="mt-3 text-sm">
-            <span className="font-semibold text-ink tabular-nums">{signedUp}</span> {signedUp === 1 ? "player has" : "players have"}{" "}
-            signed up
+            {t.maxEntries !== null ? (
+              <>
+                <span className="font-semibold text-ink tabular-nums">{Math.min(signedUp, t.maxEntries)}</span> of{" "}
+                <span className="tabular-nums">{t.maxEntries}</span> spots taken
+              </>
+            ) : (
+              <>
+                <span className="font-semibold text-ink tabular-nums">{signedUp}</span> {signedUp === 1 ? "player has" : "players have"}{" "}
+                signed up
+              </>
+            )}
+            {state === "open" && t.registrationClosesAt && (
+              <>
+                {" · "}Closes <LocalTime iso={t.registrationClosesAt.toISOString()} className="font-medium text-ink" />
+              </>
+            )}
           </p>
         </>
       }
     >
-      {open ? (
+      {state === "open" ? (
         <JoinForm tournamentId={t.id} teams={teams} />
       ) : (
         <div className="text-center">
           <p className="rounded-xl bg-surface-sunken px-4 py-3 text-sm text-muted">
-            {t.status === "DRAFT" ? "Sign-ups are closed right now." : "This tournament has already started."}
+            {SIGNUP_CLOSED_MESSAGES[state]}
           </p>
           <ButtonLink href={`/tournaments/${t.id}`} className="mt-6">
             View tournament

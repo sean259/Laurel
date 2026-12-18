@@ -43,24 +43,27 @@ enum MatchStatus {
 }
 
 model Tournament {
-  id               String           @id @default(cuid())
-  name             String
-  game             String?
-  format           TournamentFormat @default(SINGLE_ELIMINATION)
-  status           TournamentStatus @default(DRAFT)
+  id                   String           @id @default(cuid())
+  name                 String
+  game                 String?
+  format               TournamentFormat @default(SINGLE_ELIMINATION)
+  status               TournamentStatus @default(DRAFT)
   // Neon Auth user id (neon_auth schema). Only the owner can manage the tournament.
-  ownerId          String?
+  ownerId              String?
   // 1 = solo (each player is a bracket entry); 2+ = players are mixed into random teams
-  teamSize         Int              @default(1)
+  teamSize             Int              @default(1)
   // Anyone with the link can add themselves while this is on (DRAFT only)
-  registrationOpen Boolean          @default(false)
-  visibility       Visibility       @default(PUBLIC)
-  participants     Participant[]
+  registrationOpen     Boolean          @default(false)
+  // Optional sign-up limits: most entries (players, for team tournaments) and when the link stops working
+  maxEntries           Int?
+  registrationClosesAt DateTime?
+  visibility           Visibility       @default(PUBLIC)
+  participants         Participant[]
   // Team tournaments only: the pool of players that gets mixed into teams
-  players          Player[]
-  matches          Match[]
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+  players              Player[]
+  matches              Match[]
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
 
   @@index([ownerId])
   @@index([visibility, createdAt])

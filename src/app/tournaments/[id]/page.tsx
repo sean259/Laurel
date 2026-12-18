@@ -15,6 +15,8 @@ import { ShareButton } from "@/components/molecules/ShareButton";
 import { SectionHeading } from "@/components/molecules/SectionHeading";
 import { Bracket } from "@/components/organisms/Bracket";
 import { RegistrationPanel } from "@/components/organisms/RegistrationPanel";
+import { LocalTime } from "@/components/molecules/LocalTime";
+import { signupState } from "@/lib/signups";
 import { PlayerPool, SeedList, TeamGrid } from "@/components/organisms/Roster";
 import { SetupChecklist, type SetupStep } from "@/components/organisms/SetupChecklist";
 import { Standings } from "@/components/organisms/Standings";
@@ -52,6 +54,8 @@ export default async function TournamentPage({ params }: Props) {
   const teams = teamSize > 1;
   const mixed = teams && participants.length > 0;
   const playerCount = teams ? players.length : participants.length;
+  const signups = signupState(tournament, playerCount);
+  const signupsOpen = signups === "open";
   const needed = minPlayers(teamSize);
   const canStart = participants.length >= 2;
   const ids = participants.map((p) => p.id);
@@ -98,9 +102,9 @@ export default async function TournamentPage({ params }: Props) {
     ? [
         {
           label: `Gather at least ${needed} players`,
-          detail: `${plural(players.length, "player")} so far${tournament.registrationOpen ? ", sign-ups are open" : ""}.`,
+          detail: `${plural(players.length, "player")} so far${signupsOpen ? ", sign-ups are open" : ""}.`,
           done: players.length >= needed,
-          action: tournament.registrationOpen ? undefined : editLink("Add players"),
+          action: signupsOpen ? undefined : editLink("Add players"),
         },
         {
           label: "Mix players into random teams",
@@ -113,9 +117,9 @@ export default async function TournamentPage({ params }: Props) {
     : [
         {
           label: "Add at least 2 players",
-          detail: `${plural(participants.length, "player")} so far${tournament.registrationOpen ? ", sign-ups are open" : ""}.`,
+          detail: `${plural(participants.length, "player")} so far${signupsOpen ? ", sign-ups are open" : ""}.`,
           done: canStart,
-          action: tournament.registrationOpen ? undefined : editLink("Add players"),
+          action: signupsOpen ? undefined : editLink("Add players"),
         },
         {
           label: "Start the tournament",
@@ -154,16 +158,30 @@ export default async function TournamentPage({ params }: Props) {
               <SetupChecklist steps={steps} />
               <RegistrationPanel
                 tournamentId={tournament.id}
-                open={tournament.registrationOpen}
+                registrationOpen={tournament.registrationOpen}
+                state={signups}
+                count={playerCount}
+                maxEntries={tournament.maxEntries}
+                closesAt={tournament.registrationClosesAt?.toISOString() ?? null}
+                teams={teams}
                 isPrivate={tournament.visibility === "PRIVATE"}
               />
             </div>
           )}
-          {!canManage && tournament.registrationOpen && (
+          {!canManage && signupsOpen && (
             <Card tone="accent" className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h2 className="font-display text-xl font-semibold text-ink">Sign-ups are open</h2>
-                <p className="mt-1 text-sm text-muted">Add your name to play in this tournament.</p>
+                <p className="mt-1 text-sm text-muted">
+                  Add your name to play in this tournament.
+                  {tournament.maxEntries !== null && ` ${tournament.maxEntries - playerCount} of ${tournament.maxEntries} spots left.`}
+                  {tournament.registrationClosesAt && (
+                    <>
+                      {" "}
+                      Closes <LocalTime iso={tournament.registrationClosesAt.toISOString()} />.
+                    </>
+                  )}
+                </p>
               </div>
               <ButtonLink href={`/tournaments/${tournament.id}/join`} variant="accent">
                 Join tournament

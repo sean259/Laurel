@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { createTournamentSchema } from "@/lib/validation";
 import { currentUserId, unauthorized } from "@/lib/access";
+import { isRateLimited, tooManyRequests } from "@/lib/rate-limit";
 
 export async function GET() {
   const db = getDb();
@@ -16,6 +17,7 @@ export async function GET() {
 export async function POST(req: Request) {
   const ownerId = await currentUserId();
   if (!ownerId) return unauthorized();
+  if (await isRateLimited("WRITE_LIMITER", ownerId)) return tooManyRequests();
   const db = getDb();
   const parsed = createTournamentSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

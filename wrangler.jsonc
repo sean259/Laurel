@@ -11,6 +11,11 @@
   "services": [
     { "binding": "WORKER_SELF_REFERENCE", "service": "laurel" }
   ],
+  // Rate limiters (see src/lib/rate-limit.ts). namespace_id is any number unique in the account.
+  "ratelimits": [
+    { "name": "JOIN_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
+    { "name": "WRITE_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
+  ],
   "observability": { "enabled": true }
   // DATABASE_URL is a secret: set it with `npx wrangler secret put DATABASE_URL`
 }

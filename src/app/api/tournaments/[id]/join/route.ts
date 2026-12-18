@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { getDb } from "@/lib/db";
-import { joinSchema, MAX_ENTRIES } from "@/lib/validation";
+import { clientIp, isRateLimited, tooManyRequests } from "@/lib/rate-limit";
+import { SIGNUP_CLOSED_MESSAGES, signupState } from "@/lib/signups";
+import { joinSchema } from "@/lib/validation";
 
-// Public: anyone with the registration link can add themselves while sign-ups are open.
+// Public: anyone with the registration link can add themselves while sign-ups are open
+// (switched on, before the close time, and with spots left).
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (await isRateLimited("JOIN_LIMITER", clientIp(req))) return tooManyRequests();
   const db = getDb();
   const { id } = await params;
   const parsed = joinSchema.safeParse(await req.json().catch(() => null));
@@ -15,20 +19,25 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   const t = await db.tournament.findUnique({
     where: { id },
-    select: { status: true, registrationOpen: true, teamSize: true, visibility: true },
+    select: {
+      status: true,
+      registrationOpen: true,
+      maxEntries: true,
+      registrationClosesAt: true,
+      teamSize: true,
+      visibility: true,
+      _count: { select: { players: true, participants: true } },
+    },
   });
   // Private tournaments look the same as missing ones to everyone else.
   if (!t || t.visibility === "PRIVATE") return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (t.status !== "DRAFT" || !t.registrationOpen) {
-    return NextResponse.json({ error: "Sign-ups for this tournament are closed" }, { status: 409 });
-  }
   const teams = t.teamSize > 1;
+  const state = signupState(t, teams ? t._count.players : t._count.participants);
+  if (state !== "open") return NextResponse.json({ error: SIGNUP_CLOSED_MESSAGES[state] }, { status: 409 });
+
   const where = { tournamentId: id, name: { equals: name, mode: "insensitive" as const } };
-  const [taken, count] = teams
-    ? await Promise.all([db.player.count({ where }), db.player.count({ where: { tournamentId: id } })])
-    : await Promise.all([db.participant.count({ where }), db.participant.count({ where: { tournamentId: id } })]);
+  const taken = teams ? await db.player.count({ where }) : await db.participant.count({ where });
   if (taken) return NextResponse.json({ error: `“${name}” has already signed up. Try adding a last initial.` }, { status: 409 });
-  if (count >= MAX_ENTRIES) return NextResponse.json({ error: "This tournament is full" }, { status: 409 });
 
   if (teams) {
     // New player: any teams already mixed no longer include everyone, so they're cleared to re-mix.

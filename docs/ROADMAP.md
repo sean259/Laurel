@@ -129,8 +129,8 @@ Browser ──fetch──▶ /api/... route ──Zod validate──▶ Prisma t
 - [x] Undo or correct a reported score (refuses if a later match already depends on it)
 - [x] Public vs. unlisted vs. private visibility (private = owner only, no sign-up link; non-public pages are `noindex`)
 - [x] Registration link: players join themselves with just a name (organizer opens/closes it)
-- [ ] Registration cap and close date
-- [ ] Rate limiting on write endpoints, the public join endpoint first (Cloudflare Workers rate-limiting binding: free, no extra bundle size)
+- [x] Registration cap and close date (spot limit and closing time on the sign-up panel)
+- [x] Rate limiting on write endpoints, the public join endpoint first (Cloudflare Workers rate-limiting binding: free, no extra bundle size)
 
 ### Phase 3 — More formats (2–3 weeks)
 - [x] Double elimination (winners and losers brackets, grand final with bracket reset)
