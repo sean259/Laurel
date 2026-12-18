@@ -1,0 +1,10 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // Link-preview images for Laurel. See src/index.tsx.
+  "name": "laurel-og",
+  "main": "src/index.tsx",
+  "compatibility_date": "2026-11-01",
+  // Reads tournament summaries from the main site without going over the public internet.
+  "services": [{ "binding": "APP", "service": "laurel" }],
+  "observability": { "enabled": true }
+}

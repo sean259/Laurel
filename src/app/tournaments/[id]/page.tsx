@@ -17,6 +17,7 @@ import { Bracket } from "@/components/organisms/Bracket";
 import { RegistrationPanel } from "@/components/organisms/RegistrationPanel";
 import { LocalTime } from "@/components/molecules/LocalTime";
 import { signupState } from "@/lib/signups";
+import { OG_IMAGE, OG_URL } from "@/lib/site";
 import { PlayerPool, SeedList, TeamGrid } from "@/components/organisms/Roster";
 import { SetupChecklist, type SetupStep } from "@/components/organisms/SetupChecklist";
 import { Standings } from "@/components/organisms/Standings";
@@ -28,10 +29,48 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const t = await getDb().tournament.findUnique({ where: { id }, select: { name: true, visibility: true, ownerId: true } });
+  const t = await getDb().tournament.findUnique({
+    where: { id },
+    select: {
+      name: true,
+      visibility: true,
+      ownerId: true,
+      format: true,
+      game: true,
+      status: true,
+      teamSize: true,
+      registrationOpen: true,
+      _count: { select: { players: true, participants: true, matches: { where: { status: "COMPLETED" } } } },
+    },
+  });
   if (!t || !canView(t, await currentUserId())) return { title: "Tournament not found" };
-  // Unlisted and private tournaments stay out of search engines.
-  return { title: t.name, ...(t.visibility !== "PUBLIC" && { robots: { index: false, follow: false } }) };
+  // The line under the title in link previews, e.g. "Live · Single elimination · Basketball · 2v2 · 10 players".
+  const count = t.teamSize > 1 ? t._count.players : t._count.participants;
+  const status = { DRAFT: "Upcoming", IN_PROGRESS: "Live", COMPLETED: "Completed" }[t.status];
+  const description = [status, formatLabel(t.format), t.game ?? "Any game", t.teamSize > 1 ? `${t.teamSize}v${t.teamSize}` : "Solo", `${count} player${count === 1 ? "" : "s"}`].join(" · ");
+  return {
+    title: t.name,
+    description,
+    openGraph: {
+      title: t.name,
+      description,
+      siteName: "Laurel",
+      type: "website",
+      // Drawn by the image worker. Private tournaments keep the general Laurel image. The ?v= part
+      // changes when the tournament does, so apps that cache previews fetch the new picture.
+      ...(t.visibility !== "PRIVATE" && {
+        images: [
+          {
+            url: `${OG_URL}/t/${id}.png?v=${t.status[0]}${t._count.matches}-${count}${t.registrationOpen ? "o" : ""}`,
+            ...OG_IMAGE,
+            alt: `${t.name}: tournament bracket on Laurel`,
+          },
+        ],
+      }),
+    },
+    // Unlisted and private tournaments stay out of search engines.
+    ...(t.visibility !== "PUBLIC" && { robots: { index: false, follow: false } }),
+  };
 }
 
 export default async function TournamentPage({ params }: Props) {

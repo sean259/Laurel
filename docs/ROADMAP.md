@@ -142,7 +142,7 @@ Browser ──fetch──▶ /api/... route ──Zod validate──▶ Prisma t
 
 ### Phase 4 — Live & social (1–2 weeks)
 - [ ] Realtime bracket updates (Pusher/Ably) on score report
-- [ ] Shareable bracket image (OG image via `next/og`) for Discord/Twitter previews
+- [x] Shareable bracket image for Discord/Twitter previews (separate `og-worker/` Worker, Satori + resvg)
 - [ ] Embeddable bracket widget (`<iframe>`)
 - [ ] Players report their own scores, organizer confirms
 - [ ] Notifications: email (Resend) or Discord webhook when your match is ready
