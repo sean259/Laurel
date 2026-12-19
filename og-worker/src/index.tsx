@@ -14,7 +14,7 @@ import satori, { init as initSatori } from "satori/standalone";
 import yogaWasm from "satori/yoga.wasm";
 import type { ReactNode } from "react";
 import type { TournamentCard } from "../../src/lib/card";
-import { SIZE, SiteCard, TournamentImage, ogFonts } from "./cards";
+import { FONTS, SIZE, SiteCard, TournamentImage } from "./cards";
 
 // APP_ORIGIN is for local testing only (wrangler dev --var APP_ORIGIN:http://localhost:3000).
 type Env = { APP: { fetch: (input: string) => Promise<Response> }; APP_ORIGIN?: string };
@@ -25,9 +25,8 @@ let engines: Promise<unknown> | null = null;
 const ready = () => (engines ??= Promise.all([initWasm(resvgWasm), initSatori(yogaWasm)]));
 
 async function png(element: ReactNode, maxAge: number) {
-  const [fonts] = await Promise.all([ogFonts(), ready()]);
-  if (!fonts) return new Response("Fonts unavailable", { status: 503, headers: { "Retry-After": "60" } });
-  const svg = await satori(element, { ...SIZE, fonts });
+  await ready();
+  const svg = await satori(element, { ...SIZE, fonts: FONTS });
   const image = new Resvg(svg, { fitTo: { mode: "width", value: SIZE.width } }).render().asPng();
   return new Response(image as Uint8Array<ArrayBuffer>, {
     headers: { "Content-Type": "image/png", "Cache-Control": `public, max-age=${maxAge}` },

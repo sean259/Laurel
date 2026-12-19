@@ -5,6 +5,9 @@
  */
 import type { ReactNode } from "react";
 import type { TournamentCard } from "../../src/lib/card";
+import fraunces600 from "../fonts/Fraunces-600.ttf";
+import inter400 from "../fonts/Inter-400.ttf";
+import inter600 from "../fonts/Inter-600.ttf";
 
 export const SIZE = { width: 1200, height: 630 };
 
@@ -34,44 +37,16 @@ const SEASONS: { accent: string; glow: string; bg: string }[] = [
 ];
 export const season = () => SEASONS[new Date().getUTCMonth()];
 
-type OgFont = { name: string; data: ArrayBuffer; weight: 400 | 600; style: "normal" };
-let fontsPromise: Promise<OgFont[]> | null = null;
-
 /**
- * The site fonts (Fraunces SemiBold for titles, Inter for text), fetched from Google Fonts once
- * per server instance: bundling them would count against the Worker size limit. Google serves
- * TTF, which Satori needs, to a client without a modern User-Agent. Returns undefined if they
- * can't be fetched: Satori has no built-in font, so the caller can't draw.
+ * The site fonts (Fraunces SemiBold for titles, Inter for text), bundled with the Worker as
+ * TTF, which Satori needs (SIL Open Font License; see fonts/). Fetching them from Google at
+ * runtime failed in some Cloudflare instances.
  */
-export async function ogFonts(): Promise<OgFont[] | undefined> {
-  fontsPromise ??= (async () => {
-    try {
-      const css = await (
-        await fetch("https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Inter:wght@400;600")
-      ).text();
-      const faces = [...css.matchAll(/@font-face\s*{([^}]*)}/g)].map((m) => ({
-        name: m[1].match(/font-family:\s*'([^']+)'/)?.[1],
-        weight: Number(m[1].match(/font-weight:\s*(\d+)/)?.[1]),
-        url: m[1].match(/src:\s*url\(([^)]+)\)/)?.[1],
-      }));
-      const loaded = await Promise.all(
-        faces
-          .filter((f) => f.name && f.url && (f.weight === 400 || f.weight === 600))
-          .map(async (f) => {
-            const res = await fetch(f.url!);
-            if (!res.ok) throw new Error("font fetch failed");
-            return { name: f.name!, data: await res.arrayBuffer(), weight: f.weight as 400 | 600, style: "normal" as const };
-          }),
-      );
-      return loaded;
-    } catch {
-      return [];
-    }
-  })();
-  const fonts = await fontsPromise;
-  if (fonts.length === 0) fontsPromise = null; // try again next time
-  return fonts.length ? fonts : undefined;
-}
+export const FONTS = [
+  { name: "Fraunces", data: fraunces600, weight: 600 as const, style: "normal" as const },
+  { name: "Inter", data: inter400, weight: 400 as const, style: "normal" as const },
+  { name: "Inter", data: inter600, weight: 600 as const, style: "normal" as const },
+];
 
 function Mark({ size, color }: { size: number; color: string }) {
   const branch = (
