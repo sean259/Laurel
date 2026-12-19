@@ -31,6 +31,12 @@ async function saveChanges(tx: Tx, tournamentId: string, changes: ChangeSet) {
         score2: m.score2,
         winnerId: m.winnerId,
         status: m.status,
+        // Any change to a match (its result saved, corrected or undone, a player moved in or out)
+        // settles or outdates a result a player reported, so it's cleared.
+        reportedScore1: null,
+        reportedScore2: null,
+        reportedBy: null,
+        reportedAt: null,
       },
     });
   }

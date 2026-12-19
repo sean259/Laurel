@@ -75,6 +75,8 @@ model Participant {
   seed         Int
   // Team tournaments: the players on this team
   members      String[]   @default([])
+  // Solo: SHA-256 of the secret key given to the player at sign-up, so they can report their own scores
+  playerKey    String?
   tournamentId String
   tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
 
@@ -85,6 +87,8 @@ model Participant {
 model Player {
   id           String     @id @default(cuid())
   name         String
+  // SHA-256 of the secret key given at sign-up (see Participant.playerKey)
+  playerKey    String?
   tournamentId String
   tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   createdAt    DateTime   @default(now())
@@ -112,6 +116,11 @@ model Match {
   nextMatchSlot      Int? // 1 or 2
   loserNextMatchId   String?
   loserNextMatchSlot Int?
+  // A result a player sent in, waiting for the organizer to confirm or reject it
+  reportedScore1     Int?
+  reportedScore2     Int?
+  reportedBy         String? // the reporting player's name
+  reportedAt         DateTime?
 
   @@unique([tournamentId, bracket, round, position])
   @@index([tournamentId])

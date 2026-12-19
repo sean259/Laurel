@@ -94,13 +94,18 @@ export async function PATCH(req: Request, { params }: Ctx) {
       if (sizeUnchanged && sameList(list, current)) return; // keep any mixed teams
 
       // No matches yet, so everything can simply be replaced. Any mixed teams are now stale.
+      // Players who signed up themselves keep their reporting key (matched by name).
+      const keys = new Map(
+        [...tournament.players, ...tournament.participants].flatMap((p) => (p.playerKey ? [[p.name.toLowerCase(), p.playerKey] as const] : [])),
+      );
+      const keyOf = (name: string) => keys.get(name.toLowerCase()) ?? null;
       await tx.participant.deleteMany({ where: { tournamentId: id } });
       await tx.player.deleteMany({ where: { tournamentId: id } });
       if (nowTeams) {
-        await tx.player.createMany({ data: list.map((p) => ({ name: p, tournamentId: id })) });
+        await tx.player.createMany({ data: list.map((p) => ({ name: p, playerKey: keyOf(p), tournamentId: id })) });
       } else {
         await tx.participant.createMany({
-          data: list.map((p, i) => ({ name: p, seed: i + 1, tournamentId: id })),
+          data: list.map((p, i) => ({ name: p, playerKey: keyOf(p), seed: i + 1, tournamentId: id })),
         });
       }
     } else if (participants) {

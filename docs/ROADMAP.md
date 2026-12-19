@@ -94,6 +94,8 @@ Browser ──fetch──▶ /api/... route ──Zod validate──▶ Prisma t
 | GET/POST | `/api/tournaments` | List / create | ✅ |
 | POST | `/api/tournaments/[id]/start` | Generate bracket | ✅ |
 | PATCH | `/api/matches/[id]` | Report score, advance winner | ✅ |
+| POST / DELETE | `/api/matches/[id]/report` | Player sends a result (with key) / organizer rejects it | ✅ |
+| POST | `/api/tournaments/[id]/me` | Which players this browser's saved keys belong to | ✅ |
 | PATCH/DELETE | `/api/tournaments/[id]` | Edit / delete | ✅ |
 | POST/DELETE | `/api/tournaments/[id]/participants` | Add / remove / reseed | Phase 2 |
 | POST | `/api/matches/[id]/undo` | Undo a result (PATCH on a finished match corrects it) | ✅ |
@@ -145,7 +147,7 @@ Browser ──fetch──▶ /api/... route ──Zod validate──▶ Prisma t
 - [x] Link previews for Discord/Twitter: tournament name and details, one fixed Laurel picture (`public/og.png`)
 - [ ] Per-tournament preview pictures (drawing them per request exceeds the free plan's 10 ms CPU limit; needs Workers Paid or pre-rendering)
 - [ ] Embeddable bracket widget (`<iframe>`)
-- [ ] Players report their own scores, organizer confirms
+- [x] Players report their own scores, organizer confirms (player key from sign-up, kept in the browser and a personal link; no auto-confirm)
 - [ ] Notifications: email (Resend) or Discord webhook when your match is ready
 - [ ] Match scheduling and check-in
 

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "../atoms/Button";
 import { ErrorText } from "../atoms/Alert";
+import { useMe } from "./PlayerContext";
+import { ReportDecision } from "./ReportsToConfirm";
 
 const scoreInput =
   "h-9 w-14 rounded-lg border border-line-strong bg-surface px-2 text-center text-sm tabular-nums text-ink outline-none focus:border-accent-strong focus:ring-4 focus:ring-accent-strong/20";
@@ -22,13 +24,18 @@ export function MatchCard({
   const [s1, setS1] = useState("");
   const [s2, setS2] = useState("");
   const [editing, setEditing] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const ready = match.status === "READY";
   const done = match.status === "COMPLETED";
   const editable = done && !match.bye && canManage;
-  const showForm = (ready && canManage) || editing;
+  // A player of this match, recognized from a key saved in this browser, can send in the result.
+  const me = useMe().find((p) => p.participantId !== null && (p.participantId === match.participant1Id || p.participantId === match.participant2Id));
+  const canReport = ready && !canManage && me !== undefined;
+  const reported = ready && match.reportedScore1 !== null && match.reportedScore2 !== null;
+  const showForm = (ready && canManage) || editing || (canReport && reporting);
   // Ties can't decide who advances; say so before the server has to.
   const tie = s1 !== "" && s2 !== "" && Number(s1) === Number(s2);
 
@@ -49,6 +56,7 @@ export function MatchCard({
       return;
     }
     setEditing(false);
+    setReporting(false);
     setS1("");
     setS2("");
     router.refresh();
@@ -56,6 +64,14 @@ export function MatchCard({
 
   function save(e: React.FormEvent) {
     e.preventDefault();
+    if (reporting) {
+      send(`/api/matches/${match.id}/report`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: me?.key, score1: Number(s1), score2: Number(s2) }),
+      });
+      return;
+    }
     send(`/api/matches/${match.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -120,6 +136,42 @@ export function MatchCard({
         players
       )}
 
+      {reported && !(canReport && reporting) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-accent-soft px-3 py-2 text-xs">
+          <span className="text-muted">
+            {canManage || me ? (
+              <>
+                Reported{" "}
+                <span className="font-semibold tabular-nums text-ink">
+                  {match.reportedScore1}–{match.reportedScore2}
+                </span>{" "}
+                by {match.reportedBy}
+                {!canManage && " · waiting for the organizer"}
+              </>
+            ) : (
+              "Result reported · waiting for the organizer"
+            )}
+          </span>
+          {canManage ? (
+            <ReportDecision matchId={match.id} score1={match.reportedScore1!} score2={match.reportedScore2!} compact />
+          ) : (
+            canReport && (
+              <button type="button" onClick={() => setReporting(true)} className="rounded font-medium text-accent-ink hover:underline">
+                Change
+              </button>
+            )
+          )}
+        </div>
+      )}
+
+      {canReport && !reported && !reporting && (
+        <div className="border-t border-line bg-canvas px-2.5 py-2">
+          <Button size="sm" variant="secondary" block onClick={() => setReporting(true)}>
+            Report result
+          </Button>
+        </div>
+      )}
+
       {showForm && (
         <form onSubmit={save} className="border-t border-line bg-canvas px-2.5 py-2">
           <div className="flex items-center gap-1.5">
@@ -130,7 +182,7 @@ export function MatchCard({
               inputMode="numeric"
               min={0}
               required
-              autoFocus={editing}
+              autoFocus={editing || reporting}
               aria-label={`Score for ${names[match.participant1Id!]}`}
               className={scoreInput}
             />
@@ -148,10 +200,25 @@ export function MatchCard({
               className={scoreInput}
             />
             <Button type="submit" size="sm" disabled={busy || tie} className="ml-auto">
-              {busy ? "Saving…" : "Save"}
+              {busy ? (reporting ? "Sending…" : "Saving…") : reporting ? "Send" : "Save"}
             </Button>
           </div>
           {tie && <p className="mt-1.5 text-xs text-muted">Scores can&apos;t be tied: one side has to win.</p>}
+          {reporting && (
+            <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+              <span className="text-muted">The organizer confirms it before it counts.</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setReporting(false);
+                  setError(null);
+                }}
+                className="rounded font-medium text-muted hover:text-ink"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
           {editing && (
             <div className="mt-2 flex items-center justify-between text-xs">
               <button type="button" onClick={undo} disabled={busy} className="rounded font-medium text-danger hover:underline">

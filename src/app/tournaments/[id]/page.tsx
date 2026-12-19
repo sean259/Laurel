@@ -18,7 +18,9 @@ import { RegistrationPanel } from "@/components/organisms/RegistrationPanel";
 import { LocalTime } from "@/components/molecules/LocalTime";
 import { signupState } from "@/lib/signups";
 import { OG_IMAGE } from "@/lib/site";
+import { PlayerProvider } from "@/components/organisms/PlayerContext";
 import { PlayerPool, SeedList, TeamGrid } from "@/components/organisms/Roster";
+import { ReportsToConfirm, type PendingReport } from "@/components/organisms/ReportsToConfirm";
 import { SetupChecklist, type SetupStep } from "@/components/organisms/SetupChecklist";
 import { Standings } from "@/components/organisms/Standings";
 import { TournamentHero } from "@/components/organisms/TournamentHero";
@@ -69,9 +71,10 @@ export default async function TournamentPage({ params }: Props) {
   const tournament = await db.tournament.findUnique({
     where: { id },
     include: {
-      participants: { orderBy: { seed: "asc" } },
+      // Key hashes stay on the server.
+      participants: { orderBy: { seed: "asc" }, omit: { playerKey: true } },
       matches: { orderBy: [{ round: "asc" }, { position: "asc" }] },
-      players: { orderBy: { createdAt: "asc" } },
+      players: { orderBy: { createdAt: "asc" }, omit: { playerKey: true } },
     },
   });
   if (!tournament) notFound();
@@ -109,6 +112,15 @@ export default async function TournamentPage({ params }: Props) {
       progress = { value: played / total, label: `${played} of ${total} ${total === 1 ? "match" : "matches"} played` };
     }
   }
+
+  // Results players sent in, waiting for the organizer (only meaningful while the match is ready).
+  const pendingReports: PendingReport[] = canManage
+    ? matches.flatMap((m) =>
+        m.status === "READY" && m.reportedScore1 !== null && m.reportedScore2 !== null && m.participant1Id && m.participant2Id
+          ? [{ matchId: m.id, p1: names[m.participant1Id], p2: names[m.participant2Id], score1: m.reportedScore1, score2: m.reportedScore2, by: m.reportedBy ?? "A player", at: (m.reportedAt ?? new Date()).toISOString() }]
+          : [],
+      )
+    : [];
 
   const facts = [
     formatLabel(format),
@@ -180,6 +192,8 @@ export default async function TournamentPage({ params }: Props) {
         }
       />
 
+      {/* Players who signed up here are recognized (organizers enter scores directly). */}
+      <PlayerProvider tournamentId={tournament.id} started={status !== "DRAFT"} enabled={!canManage && tournament.visibility !== "PRIVATE"}>
       {status === "DRAFT" ? (
         <>
           {canManage && (
@@ -263,6 +277,7 @@ export default async function TournamentPage({ params }: Props) {
         </>
       ) : (
         <>
+          <ReportsToConfirm reports={pendingReports} />
           {hasStandings && (
             <section>
               <SectionHeading title="Standings" />
@@ -288,6 +303,7 @@ export default async function TournamentPage({ params }: Props) {
           )}
         </>
       )}
+      </PlayerProvider>
     </div>
   );
 }
