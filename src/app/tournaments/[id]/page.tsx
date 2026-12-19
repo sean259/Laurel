@@ -17,7 +17,7 @@ import { Bracket } from "@/components/organisms/Bracket";
 import { RegistrationPanel } from "@/components/organisms/RegistrationPanel";
 import { LocalTime } from "@/components/molecules/LocalTime";
 import { signupState } from "@/lib/signups";
-import { OG_IMAGE, OG_URL } from "@/lib/site";
+import { OG_IMAGE } from "@/lib/site";
 import { PlayerPool, SeedList, TeamGrid } from "@/components/organisms/Roster";
 import { SetupChecklist, type SetupStep } from "@/components/organisms/SetupChecklist";
 import { Standings } from "@/components/organisms/Standings";
@@ -39,8 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       game: true,
       status: true,
       teamSize: true,
-      registrationOpen: true,
-      _count: { select: { players: true, participants: true, matches: { where: { status: "COMPLETED" } } } },
+      _count: { select: { players: true, participants: true } },
     },
   });
   if (!t || !canView(t, await currentUserId())) return { title: "Tournament not found" };
@@ -56,17 +55,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description,
       siteName: "Laurel",
       type: "website",
-      // Drawn by the image worker. Private tournaments keep the general Laurel image. The ?v= part
-      // changes when the tournament does, so apps that cache previews fetch the new picture.
-      ...(t.visibility !== "PRIVATE" && {
-        images: [
-          {
-            url: `${OG_URL}/t/${id}.png?v=${t.status[0]}${t._count.matches}-${count}${t.registrationOpen ? "o" : ""}`,
-            ...OG_IMAGE,
-            alt: `${t.name}: tournament bracket on Laurel`,
-          },
-        ],
-      }),
+      // Nested metadata replaces the layout's openGraph as a whole, so the picture is repeated here.
+      images: [OG_IMAGE],
     },
     // Unlisted and private tournaments stay out of search engines.
     ...(t.visibility !== "PUBLIC" && { robots: { index: false, follow: false } }),

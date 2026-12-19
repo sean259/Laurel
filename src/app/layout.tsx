@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter } from "next/font/google";
 import { SiteFooter, SiteHeader } from "@/components/organisms/SiteHeader";
-import { OG_IMAGE, OG_URL, SITE_URL } from "@/lib/site";
+import { OG_IMAGE, SITE_URL } from "@/lib/site";
 import { themeScript } from "@/lib/theme-script";
 import { SeasonalEffects } from "@/components/atoms/SeasonalEffects";
 import "./globals.css";
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   openGraph: {
     siteName: "Laurel",
     type: "website",
-    images: [{ url: `${OG_URL}/site.png`, ...OG_IMAGE, alt: "Laurel: free tournament brackets for any game or sport" }],
+    images: [OG_IMAGE],
   },
   twitter: { card: "summary_large_image" },
 };
