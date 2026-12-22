@@ -4,7 +4,7 @@ import { currentUserId } from "@/lib/access";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { DangerZone } from "@/components/organisms/DangerZone";
 import { TournamentForm } from "@/components/organisms/TournamentForm";
-import { squadLine, squadOf } from "@/lib/squads";
+import { poolLine, squadLine, squadOf } from "@/lib/squads";
 import { isSquads } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export default async function EditTournamentPage({ params }: { params: Promise<{
     where: { id },
     include: {
       participants: { orderBy: { seed: "asc" }, select: { name: true, members: true, memberRoles: true } },
-      players: { orderBy: { createdAt: "asc" }, select: { name: true } },
+      players: { orderBy: { createdAt: "asc" }, select: { name: true, role: true } },
     },
   });
   if (!t) notFound();
@@ -62,7 +62,9 @@ export default async function EditTournamentPage({ params }: { params: Promise<{
           participants:
             !started && isSquads(t)
               ? t.participants.map((p) => squadLine(squadOf(p)))
-              : (!started && t.teamSize > 1 ? t.players : t.participants).map((p) => p.name),
+              : !started && t.teamSize > 1
+                ? t.players.map((p) => poolLine(p))
+                : t.participants.map((p) => p.name),
         }}
       />
       <DangerZone id={t.id} name={t.name} started={started} />

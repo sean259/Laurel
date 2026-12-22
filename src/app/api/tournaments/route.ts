@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { parseSquadLine } from "@/lib/squads";
+import { parsePoolLine, parseSquadLine } from "@/lib/squads";
 import { getDb } from "@/lib/db";
 import { createTournamentSchema } from "@/lib/validation";
 import { currentUserId, unauthorized } from "@/lib/access";
@@ -53,7 +53,7 @@ export async function POST(req: Request) {
       ...(squads
         ? { participants: { create: participants.map(parseSquadLine).map((s, i) => ({ name: s.name, members: s.members, memberRoles: s.roles ?? [], seed: i + 1 })) } }
         : pool
-          ? { players: { create: participants.map((p) => ({ name: p })) } }
+          ? { players: { create: participants.map((p) => parsePoolLine(p, roles)) } }
           : { participants: { create: participants.map((p, i) => ({ name: p, seed: i + 1 })) } }),
     },
   });

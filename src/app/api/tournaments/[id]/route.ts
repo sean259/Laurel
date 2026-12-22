@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { promoteWaitlist } from "@/lib/waitlist";
 import { PRIVATE_SIGNUPS_ERROR, entriesError, isSquads, updateTournamentSchema } from "@/lib/validation";
-import { parseSquadLine, squadLine, squadOf } from "@/lib/squads";
+import { parsePoolLine, parseSquadLine, poolLine, squadLine, squadOf } from "@/lib/squads";
 import { denyUnlessOrganizer, denyUnlessOwner } from "@/lib/access";
 
 /** What co-organizers may change from the tournament page (sign-ups and check-in); the rest is the owner's. */
@@ -46,7 +46,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
   const listOf = (t: typeof tournament) =>
     draft && isSquads(t)
       ? t.participants.map((p) => squadLine(squadOf(p)))
-      : (draft && t.teamSize > 1 ? t.players : t.participants).map((p) => p.name);
+      : draft && t.teamSize > 1
+        ? t.players.map((p) => poolLine(p))
+        : t.participants.map((p) => p.name);
   const currentList = listOf(tournament);
   const nextSize = teamSize ?? tournament.teamSize;
   const nextMode = teamMode ?? tournament.teamMode;
@@ -165,7 +167,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
           })),
         });
       } else if (nowPool) {
-        await tx.player.createMany({ data: list.map((p) => ({ name: p, playerKey: keyOf(p), checkedIn: inOf(p), paid: paidOf(p), tournamentId: id })) });
+        await tx.player.createMany({ data: list
+            .map((line) => parsePoolLine(line, roles ?? tournament.roles))
+            .map((p) => ({ name: p.name, role: p.role, playerKey: keyOf(p.name), checkedIn: inOf(p.name), paid: paidOf(p.name), tournamentId: id })) });
       } else {
         await tx.participant.createMany({
           data: list.map((p, i) => ({ name: p, playerKey: keyOf(p), checkedIn: inOf(p), paid: paidOf(p), seed: i + 1, tournamentId: id })),

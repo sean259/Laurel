@@ -140,16 +140,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
   const { name } = parsed.data;
+  // Random teams with roles: the player's preferred role, used to balance the teams when mixed.
+  const role = teams ? (t.roles.find((r) => r.toLowerCase() === (parsed.data.role ?? "").trim().toLowerCase()) ?? null) : null;
+  if (teams && parsed.data.role?.trim() && !role) return NextResponse.json({ error: `“${parsed.data.role}” isn't one of this tournament's roles.` }, { status: 400 });
 
   const where = { tournamentId: id, name: { equals: name, mode: "insensitive" as const } };
   const taken = teams ? await db.player.count({ where }) : await db.participant.count({ where });
   if (taken || waitingNames.has(name.toLowerCase())) return NextResponse.json({ error: `“${name}” has already signed up. Try adding a last initial.` }, { status: 409 });
-  if (state === "full") return waitlist({ name });
+  if (state === "full") return waitlist({ name, memberRoles: role ? [role] : [] });
 
   if (teams) {
     // New player: any teams already mixed no longer include everyone, so they're cleared to re-mix.
     await db.$transaction([
-      db.player.create({ data: { name, playerKey, tournamentId: id } }),
+      db.player.create({ data: { name, playerKey, role, tournamentId: id } }),
       db.participant.deleteMany({ where: { tournamentId: id } }),
     ]);
     return joined();

@@ -138,6 +138,7 @@ Browser ──fetch──▶ /api/... route ──Zod validate──▶ Prisma t
 - [x] Double elimination (winners and losers brackets, grand final with bracket reset)
 - [x] Swiss (pairing by record, avoid rematches, Buchholz tiebreak)
 - [ ] Group stage → playoffs (round-robin groups feed a single-elim bracket)
+- [x] Role-balanced random teams: players pick a role at sign-up; Mix teams spreads each role evenly
 - [x] Entry fees: fee shown at sign-up; organizers tick who has paid; warning before starting
 - [x] Seeding control: drag, arrows or shuffle before the start
 - [x] Tournament banner image and color (pages, cards, sign-up, results picture)

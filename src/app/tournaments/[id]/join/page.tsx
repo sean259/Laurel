@@ -124,7 +124,7 @@ export default async function JoinPage({ params, searchParams }: Props) {
           teams={teams}
           squadSize={squads ? t.teamSize : 0}
           full={state === "full"}
-          roles={squads ? t.roles : []}
+          roles={t.teamSize > 1 ? t.roles : []}
           invite={inviteTeam && code ? { code, name: inviteTeam.name, have: inviteTeam.members.length } : undefined}
         />
       ) : (

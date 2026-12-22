@@ -47,3 +47,55 @@ describe("teamNames", () => {
     expect(teamNames(["Team 3", "Blue"], 3)).toEqual(["Team 3", "Blue", "Team 4"]);
   });
 });
+
+describe("mixTeamsByRole", async () => {
+  const { mixTeamsByRole } = await import("./teams");
+  const ROLES = ["Gold lane", "EXP lane", "Mid lane", "Jungler", "Roamer"];
+  const people = (spec: [string, number][]) => spec.flatMap(([role, n]) => Array.from({ length: n }, (_, i) => ({ name: `${role || "flex"}-${i}`, role: role || null })));
+  const roleCount = (team: { role: string | null }[], role: string) => team.filter((p) => p.role === role).length;
+
+  it("gives each team one of each role when there are enough", () => {
+    for (let run = 0; run < 50; run++) {
+      const teams = mixTeamsByRole(people(ROLES.map((r) => [r, 2])), ROLES, 5);
+      expect(teams).toHaveLength(2);
+      for (const t of teams) for (const r of ROLES) expect(roleCount(t, r)).toBe(1);
+    }
+  });
+
+  it("spreads a crowded role evenly and fills gaps with flexible players", () => {
+    for (let run = 0; run < 50; run++) {
+      // 3 teams of 5: 4 Junglers, 3 Roamers, 8 flexible.
+      const teams = mixTeamsByRole(people([["Jungler", 4], ["Roamer", 3], ["", 8]]), ROLES, 5);
+      expect(teams.map((t) => t.length).sort()).toEqual([5, 5, 5]);
+      const jungle = teams.map((t) => roleCount(t, "Jungler")).sort();
+      expect(jungle).toEqual([1, 1, 2]);
+      for (const t of teams) expect(roleCount(t, "Roamer")).toBe(1);
+    }
+  });
+
+  it("keeps everyone and the usual sizes with leftovers", () => {
+    const list = people([["Mid lane", 3], ["", 8]]); // 11 players, teams of 5 → 2 teams: 6 and 5
+    const teams = mixTeamsByRole(list, ROLES, 5);
+    expect(teams.flat()).toHaveLength(11);
+    expect(teams.map((t) => t.length).sort()).toEqual([5, 6]);
+    expect(teams.map((t) => roleCount(t, "Mid lane")).sort()).toEqual([1, 2]);
+  });
+
+  it("lists each team in role order, flexible players last; unknown roles count as flexible", () => {
+    const teams = mixTeamsByRole(
+      [
+        { name: "a", role: "roamer" },
+        { name: "b", role: null },
+        { name: "c", role: "Gold lane" },
+        { name: "d", role: "Tank" },
+      ],
+      ROLES,
+      2,
+    );
+    for (const t of teams) {
+      const order = t.map((p) => (p.role ? ROLES.findIndex((r) => r.toLowerCase() === p.role!.toLowerCase()) : 99)).map((i) => (i < 0 ? 99 : i));
+      expect(order).toEqual([...order].sort((x, y) => x - y));
+    }
+    expect(() => mixTeamsByRole([{ name: "a", role: null }], ROLES, 2)).toThrow();
+  });
+});

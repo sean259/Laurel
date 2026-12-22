@@ -103,3 +103,16 @@ export function teamsFromAgents(agents: string[], teamSize: number, takenNames: 
   }
   return { teams, left: agents.slice(teams.length * teamSize) };
 }
+
+/**
+ * A random-teams player line: "Ana (Jungler)" is Ana playing Jungler, when Jungler is one of the
+ * tournament's roles; anything else is just a name.
+ */
+export function parsePoolLine(line: string, roles: readonly string[]): { name: string; role: string | null } {
+  const m = line.trim().match(/^(.*?)\s*\(([^()]*)\)$/);
+  const role = m ? roles.find((r) => r.toLowerCase() === m[2].trim().toLowerCase()) : undefined;
+  return m && role && m[1].trim() ? { name: m[1].trim(), role } : { name: line.trim(), role: null };
+}
+
+/** "Ana (Jungler)", or just "Ana" with no role. */
+export const poolLine = (p: { name: string; role: string | null }) => (p.role ? `${p.name} (${p.role})` : p.name);

@@ -90,13 +90,14 @@ export function SeedList({ entries }: { entries: Pick<Participant, "id" | "seed"
 }
 
 /** Unsorted pool of players waiting to be mixed into teams. */
-export function PlayerPool({ players }: { players: Pick<Player, "id" | "name">[] }) {
+export function PlayerPool({ players }: { players: (Pick<Player, "id" | "name"> & { role?: string | null })[] }) {
   return (
     <ul className="flex flex-wrap gap-2">
       {players.map((p) => (
         <li key={p.id} className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3 text-sm text-ink">
           <Avatar label={p.name} />
           {p.name}
+          {p.role && <span className="text-muted">· {p.role}</span>}
         </li>
       ))}
     </ul>

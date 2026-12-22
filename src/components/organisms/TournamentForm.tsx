@@ -398,7 +398,9 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
               optional
               hint={
                 roleList.length
-                  ? `Players pick one when they sign up: ${roleList.join(" · ")}. Separate roles with commas.`
+                  ? squads
+                    ? `Players pick one when they sign up: ${roleList.join(" · ")}. Separate roles with commas.`
+                    : `Players pick one when they sign up (${roleList.join(" · ")}), and Mix teams gives every team a fair spread of roles. Separate roles with commas.`
                   : "Positions players can pick when they sign up, separated by commas. Leave empty for no roles."
               }
               error={roleList.length > 12 ? "At most 12 roles" : roleList.find((r) => r.length > 20) ? "Roles can be up to 20 characters" : undefined}
@@ -446,7 +448,7 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
                   <>
                     Players{" "}
                     <span className="font-normal text-subtle">
-                      (one per line{teams ? "" : ", best seed first"}
+                      (one per line{teams ? (roleList.length ? <>, add a role like <span className="font-mono">Ana (Jungler)</span></> : "") : ", best seed first"}
                       {signups ? ", optional" : ""})
                     </span>
                   </>

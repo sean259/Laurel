@@ -50,6 +50,8 @@ export function JoinForm({
   const [memberRoles, setMemberRoles] = useState<string[]>(() => Array(squadSize).fill(""));
   const [role, setRole] = useState("");
   const hasRoles = squad && roles.length > 0;
+  // Random teams with roles: players say what they play, and the teams are mixed to balance roles.
+  const poolRoles = teams && roles.length > 0;
   const filled = members.map((m) => m.trim()).filter(Boolean);
   const canSend = name.trim() !== "" && (mode !== "team" || filled.length >= 1);
   const [busy, setBusy] = useState(false);
@@ -68,7 +70,7 @@ export function JoinForm({
       const mine = saved.find((p) => p.name.toLowerCase() === name.trim().toLowerCase()) ?? saved[0];
       return { invite: invite!.code, name, ...(role && { role }), ...(mine && { key: mine.key }) };
     }
-    return { name };
+    return { name, ...(poolRoles && role && { role }) };
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -170,6 +172,19 @@ export function JoinForm({
           placeholder={mode === "team" ? "e.g. Night Owls" : "e.g. Aurora"}
         />
       </Field>
+
+      {poolRoles && (
+        <Field label="Your role" optional hint="Teams are mixed so each one gets a fair spread of roles.">
+          <Select value={role} onChange={(e) => setRole(e.target.value)}>
+            <option value="">Any role, I&apos;m flexible</option>
+            {roles.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
 
       {hasRoles && (mode === "invite" || mode === "agent") && (
         <Field label={mode === "agent" ? "Preferred role" : "Your role"} optional>

@@ -411,7 +411,7 @@ export default async function TournamentPage({ params }: Props) {
                   count={mixed ? participants.length : undefined}
                   description={
                     mixed
-                      ? `Random teams of ${teamSize}. Numbers are seeds.${canManage ? " Use the pencil to rename a team." : ""}`
+                      ? `Random teams of ${teamSize}${tournament.roles.length ? ", balanced by role" : ""}. Numbers are seeds.${canManage ? " Use the pencil to rename a team." : ""}`
                       : players.length < needed
                         ? `Teams appear here once there are at least ${needed} players and they're mixed.`
                         : canManage

@@ -26,7 +26,7 @@ export async function promoteWaitlist(db: PrismaClient, tournamentId: string): P
     await db.$transaction([
       ...next.map((e) =>
         pool
-          ? db.player.create({ data: { name: e.name, playerKey: e.playerKey, tournamentId } })
+          ? db.player.create({ data: { name: e.name, playerKey: e.playerKey, role: e.memberRoles[0] || null, tournamentId } })
           : db.participant.create({
               data: {
                 name: e.name,

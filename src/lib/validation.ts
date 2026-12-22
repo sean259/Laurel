@@ -125,7 +125,8 @@ export const updateTournamentSchema = z.object({
   previousParticipants: participants.optional(),
 });
 
-export const joinSchema = z.object({ name: playerName });
+// role: random-teams tournaments with roles (the role the player prefers)
+export const joinSchema = z.object({ name: playerName, role: role.optional() });
 
 /**
  * Squad tournaments take three kinds of sign-up: a team (name and the players known so far; roster
