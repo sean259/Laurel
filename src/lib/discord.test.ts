@@ -22,3 +22,10 @@ describe("discord", () => {
     expect(f.embeds![0].description).toContain("**2nd** Hawks");
   });
 });
+
+describe("corrections", () => {
+  it("marks a corrected result", () => {
+    const r = resultMessage({ name: "Cup", url: "u", round: "Final", p1: "Owls", p2: "Hawks", s1: 1, s2: 2, winner: "p2", corrected: true });
+    expect(r.embeds![0].description).toBe("✏️ Corrected: Owls 1 – 2 **Hawks**");
+  });
+});

@@ -16,7 +16,7 @@ export function MvpBoard({ rows, finals, profiles = false }: { rows: MvpRow[]; f
               <span className="w-6 text-right text-sm font-semibold tabular-nums text-subtle">{i + 1}</span>
               <span className="min-w-0 flex-1 truncate">
                 <PlayerName name={r.name} link={profiles} className="font-medium text-ink" />
-                {r.name === finals && <span className="ml-2 rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-semibold text-amber-500">Finals MVP</span>}
+                {r.name === finals && <span className="ml-2 rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-400">Finals MVP</span>}
                 {r.team && <span className="ml-2 text-sm text-muted">{r.team}</span>}
               </span>
               <span className="flex items-center gap-1 text-sm font-semibold tabular-nums text-ink">

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { denyUnlessOrganizer } from "@/lib/access";
 import { runMatchChange } from "@/lib/persist";
 import { getDb } from "@/lib/db";
-import { notifyResult } from "@/lib/discord-events";
+import { notifyResult, resultContext } from "@/lib/discord-events";
 import { EngineError } from "@/lib/engine";
 import { submitScore } from "@/lib/report";
 import { matchBestOf, seriesError } from "@/lib/series";
@@ -19,6 +19,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   const { score1, score2 } = parsed.data;
 
+  const db = getDb();
+  const before = await resultContext(db, id); // null when there's no Discord channel
   const res = await runMatchChange(id, (t) => {
     const match = t.matches.find((m) => m.id === id);
     const problem = match && seriesError(matchBestOf(t, match, t.matches), score1, score2);
@@ -34,6 +36,6 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     });
   });
   // Post the result (and the final placements, if that was the last match) to Discord.
-  if (res.ok) await notifyResult(getDb(), id);
+  if (res.ok && before) await notifyResult(db, id, before);
   return res;
 }

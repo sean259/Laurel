@@ -70,13 +70,15 @@ export const announcementMessage = (t: T & { text: string }): DiscordMessage => 
   embeds: [{ title: `📣 ${cut(t.name, 240)}`, url: t.url, color: BLUE, description: cut(esc(t.text), 3500) }],
 });
 
-export const resultMessage = (t: T & { round: string; p1: string; p2: string; s1: number | null; s2: number | null; winner: "p1" | "p2" | null }): DiscordMessage => {
+export const resultMessage = (
+  t: T & { round: string; p1: string; p2: string; s1: number | null; s2: number | null; winner: "p1" | "p2" | null; corrected?: boolean },
+): DiscordMessage => {
   const side = (name: string, won: boolean) => (won ? `**${esc(name)}**` : esc(name));
   const score = t.s1 !== null && t.s2 !== null ? ` ${t.s1} – ${t.s2} ` : " vs ";
   return {
     embeds: [
       {
-        description: `${side(t.p1, t.winner === "p1")}${score}${side(t.p2, t.winner === "p2")}${t.winner === null ? " · draw" : ""}`,
+        description: `${t.corrected ? "✏️ Corrected: " : ""}${side(t.p1, t.winner === "p1")}${score}${side(t.p2, t.winner === "p2")}${t.winner === null ? " · draw" : ""}`,
         color: 0x71717a,
         footer: { text: cut(`${t.name} · ${t.round}`, 200) },
       },

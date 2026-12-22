@@ -19,8 +19,17 @@ const safe = async (f: () => Promise<void>) => {
   }
 };
 
-/** A match result was saved: post it, and the final placements if that finished the tournament. */
-export const notifyResult = (db: PrismaClient, matchId: string) =>
+/** Before a result is saved: whether there's a channel to post to, and the state to compare with. */
+export async function resultContext(db: PrismaClient, matchId: string) {
+  const m = await db.match.findUnique({ where: { id: matchId }, select: { status: true, tournament: { select: { status: true, discordWebhook: true } } } });
+  return m?.tournament.discordWebhook ? { matchDone: m.status === "COMPLETED", tournamentDone: m.tournament.status === "COMPLETED" } : null;
+}
+
+/**
+ * A match result was saved: post it (marked as a correction if the match already had one), and the
+ * final placements if this result is what finished the tournament.
+ */
+export const notifyResult = (db: PrismaClient, matchId: string, before: NonNullable<Awaited<ReturnType<typeof resultContext>>>) =>
   safe(async () => {
     const m = await db.match.findUnique({ where: { id: matchId }, select: { tournamentId: true } });
     if (!m) return;
@@ -35,6 +44,7 @@ export const notifyResult = (db: PrismaClient, matchId: string) =>
     const result =
       t.discordResults && match && match.status === "COMPLETED" && match.participant1Id && match.participant2Id
         ? resultMessage({
+            corrected: before.matchDone,
             name: t.name,
             url,
             round: roundName(match, t.matches, t.format),
@@ -46,7 +56,7 @@ export const notifyResult = (db: PrismaClient, matchId: string) =>
           })
         : null;
     const final =
-      t.status === "COMPLETED"
+      t.status === "COMPLETED" && !before.tournamentDone
         ? finalMessage({
             name: t.name,
             url,

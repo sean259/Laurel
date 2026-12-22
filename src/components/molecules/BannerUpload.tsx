@@ -71,7 +71,7 @@ export function BannerUpload({ tournamentId, bannerAt }: { tournamentId: string;
         {busy === "upload" && <div className="absolute inset-0 grid place-items-center bg-black/50 text-sm font-medium text-white">Uploading…</div>}
       </div>
       <div className="flex flex-wrap gap-2">
-        <input ref={input} type="file" accept="image/*" className="sr-only" id="banner-file" onChange={(e) => upload(e.target.files?.[0])} />
+        <input ref={input} type="file" accept="image/*" className="sr-only" id="banner-file" aria-label="Banner image" tabIndex={-1} onChange={(e) => upload(e.target.files?.[0])} />
         <Button type="button" variant="secondary" size="sm" disabled={busy !== null} onClick={() => input.current?.click()}>
           {version ? "Replace banner" : "Upload a banner"}
         </Button>
