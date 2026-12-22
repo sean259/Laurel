@@ -11,6 +11,11 @@ import { seriesError, winsNeeded } from "@/lib/series";
 import { toLocalInput } from "@/lib/local-input";
 import { LocalTime } from "../molecules/LocalTime";
 
+const pickStyle = (on: boolean) =>
+  `block w-full rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors ${
+    on ? "border-accent-strong bg-accent text-on-accent" : "border-line-strong bg-surface text-ink hover:border-line-hover hover:bg-canvas"
+  }`;
+
 const scoreInput =
   "h-9 w-14 rounded-lg border border-line-strong bg-surface px-2 text-center text-sm tabular-nums text-ink outline-none focus:border-accent-strong focus:ring-4 focus:ring-accent-strong/20";
 
@@ -48,11 +53,27 @@ export function MatchCard({
   const showForm = (ready && canManage) || editing || (canReport && reporting);
   // Say what's wrong with a score (a tie, or not a finished best-of series) before the server has to.
   const problem = s1 !== "" && s2 !== "" ? seriesError(bestOf, Number(s1), Number(s2)) : null;
-  const maxScore = bestOf > 1 ? winsNeeded(bestOf) : undefined;
+  const series = bestOf > 1;
+  const need = winsNeeded(bestOf);
+  const n1 = names[match.participant1Id ?? ""] ?? "TBD";
+  const n2 = names[match.participant2Id ?? ""] ?? "TBD";
+  // Single game: tap the winner (saved as 1–0), or type the real final score.
+  const [exact, setExact] = useState(false);
+  const pick = (a: number, b: number) => {
+    setS1(String(a));
+    setS2(String(b));
+    setError(null);
+  };
+  const summary =
+    s1 !== "" && s2 !== "" && Number(s1) !== Number(s2)
+      ? `${Number(s1) > Number(s2) ? n1 : n2} wins${series || exact ? ` ${Math.max(Number(s1), Number(s2))}–${Math.min(Number(s1), Number(s2))}` : ""}`
+      : null;
 
   function startEditing() {
     setS1(String(match.score1 ?? ""));
     setS2(String(match.score2 ?? ""));
+    // A single game saved with a real score (not just a winner's 1–0) opens on the score fields.
+    setExact(!series && !((match.score1 === 1 && match.score2 === 0) || (match.score1 === 0 && match.score2 === 1)));
     setError(null);
     setEditing(true);
   }
@@ -271,45 +292,94 @@ export function MatchCard({
       )}
 
       {showForm && (
-        <form onSubmit={save} className="border-t border-line bg-canvas px-2.5 py-2">
-          <div className="flex items-center gap-1.5">
-            <input
-              value={s1}
-              onChange={(e) => setS1(e.target.value)}
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={maxScore}
-              required
-              autoFocus={editing || reporting}
-              aria-label={`Score for ${names[match.participant1Id!]}`}
-              className={scoreInput}
-            />
-            <span aria-hidden className="text-subtle">
-              –
-            </span>
-            <input
-              value={s2}
-              onChange={(e) => setS2(e.target.value)}
-              type="number"
-              inputMode="numeric"
-              min={0}
-              max={maxScore}
-              required
-              aria-label={`Score for ${names[match.participant2Id!]}`}
-              className={scoreInput}
-            />
-            <Button type="submit" size="sm" disabled={busy || problem !== null} className="ml-auto">
+        <form onSubmit={save} className="space-y-2 border-t border-line bg-canvas px-2.5 py-2.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-subtle">
+            {series ? `Who won the series? · Best of ${bestOf}` : "Who won?"}
+          </p>
+          {series ? (
+            // Every valid series result, one tap each: e.g. Bo3 = 2–0, 2–1 for either side.
+            <div className="grid grid-cols-2 gap-1.5">
+              {([1, 2] as const).map((side) => (
+                <div key={side} className="min-w-0 space-y-1">
+                  <p className="truncate text-[11px] font-medium text-muted">{side === 1 ? n1 : n2} wins</p>
+                  {Array.from({ length: need }, (_, l) => (side === 1 ? [need, l] : [l, need])).map(([a, b]) => (
+                    <button
+                      key={`${a}-${b}`}
+                      type="button"
+                      onClick={() => pick(a, b)}
+                      aria-pressed={s1 === String(a) && s2 === String(b)}
+                      aria-label={`${side === 1 ? n1 : n2} wins ${Math.max(a, b)}–${Math.min(a, b)}`}
+                      className={pickStyle(s1 === String(a) && s2 === String(b))}
+                    >
+                      <span className="tabular-nums">{Math.max(a, b)}–{Math.min(a, b)}</span>
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <>
+              {!exact && (
+                <div className="grid grid-cols-2 gap-1.5">
+                  {([1, 2] as const).map((side) => {
+                    const on = s1 !== "" && s2 !== "" && (side === 1 ? Number(s1) > Number(s2) : Number(s2) > Number(s1));
+                    return (
+                      <button key={side} type="button" onClick={() => (side === 1 ? pick(1, 0) : pick(0, 1))} aria-pressed={on} className={pickStyle(on)}>
+                        <span className="block truncate">{side === 1 ? n1 : n2}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {exact ? (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] text-muted">Final score: points, goals, rounds… whatever your game counts. Higher wins.</p>
+                  {([1, 2] as const).map((side) => (
+                    <label key={side} className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink">{side === 1 ? n1 : n2}</span>
+                      <input
+                        value={side === 1 ? s1 : s2}
+                        onChange={(e) => (side === 1 ? setS1(e.target.value) : setS2(e.target.value))}
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        required
+                        autoFocus={side === 1}
+                        aria-label={`Score for ${side === 1 ? n1 : n2}`}
+                        className={scoreInput}
+                      />
+                    </label>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExact(false);
+                      setS1("");
+                      setS2("");
+                    }}
+                    className="rounded text-[11px] font-medium text-muted hover:text-ink"
+                  >
+                    Just pick the winner instead
+                  </button>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setExact(true)} className="rounded text-[11px] font-medium text-accent-ink hover:underline">
+                  + Add the final score (optional)
+                </button>
+              )}
+            </>
+          )}
+
+          <div className="flex items-center gap-2 border-t border-line pt-2">
+            <p className="min-w-0 flex-1 text-[11px] leading-snug text-muted">
+              {problem ?? (summary ? <span className="font-medium text-ink">{summary}</span> : series ? "Tap the final series score." : "Tap the winner.")}
+            </p>
+            <Button type="submit" size="sm" disabled={busy || problem !== null || s1 === "" || s2 === ""}>
               {busy ? (reporting ? "Sending…" : "Saving…") : reporting ? "Send" : "Save"}
             </Button>
           </div>
-          {problem ? (
-            <p className="mt-1.5 text-xs text-muted">{problem}</p>
-          ) : (
-            bestOf > 1 && <p className="mt-1.5 text-xs text-subtle">Games won · first to {winsNeeded(bestOf)}</p>
-          )}
           {reporting && (
-            <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center justify-between gap-2 text-xs">
               <span className="text-muted">The organizer confirms it before it counts.</span>
               <button
                 type="button"
@@ -324,7 +394,7 @@ export function MatchCard({
             </div>
           )}
           {editing && (
-            <div className="mt-2 flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between text-xs">
               <button type="button" onClick={undo} disabled={busy} className="rounded font-medium text-danger hover:underline">
                 Undo result
               </button>

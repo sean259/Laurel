@@ -278,7 +278,11 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
             </fieldset>
           )}
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
-            <Field label="Match length" hint={bestOf > 1 ? "Scores are games won, e.g. 2–1." : "Enter any score, e.g. 21–17."}>
+            <Field label="Match length" hint={
+                bestOf > 1
+                  ? `Each match is a series: first to ${Math.floor(bestOf / 2) + 1} game wins. You'll tap the series result, e.g. 2–1.`
+                  : "One game per match. You'll tap the winner, and can add the final score if you like."
+              }>
               <Select value={bestOf} onChange={(e) => setBestOf(Number(e.target.value))}>
                 {BEST_OF_OPTIONS.map((n) => (
                   <option key={n} value={n}>
