@@ -44,7 +44,7 @@ export function DiscordPanel({ tournamentId, connected, results, games, series }
         {connected && <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">Connected</span>}
       </div>
       <p className="mt-1 text-sm text-muted">
-        Post this tournament’s news to a Discord channel: sign-ups opening, the start, announcements, results and the final placements.
+        Post this tournament’s news to a Discord channel: sign-ups opening, the start, announcements, results and the final placements. Reminders go out by themselves too: 2 hours before sign-ups close, and 30 minutes before each scheduled match.
       </p>
 
       {editing ? (

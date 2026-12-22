@@ -29,3 +29,18 @@ describe("corrections", () => {
     expect(r.embeds![0].description).toBe("✏️ Corrected: Owls 1 – 2 **Hawks**");
   });
 });
+
+describe("reminders", async () => {
+  const { closingSoonMessage, upcomingMessage } = await import("./discord");
+  it("says how long until sign-ups close and how many spots are left", () => {
+    const at = new Date("2026-12-24T12:00:00Z");
+    const m = closingSoonMessage({ name: "Cup", url: "u", joinUrl: "j", closesAt: at, spotsLeft: 1, signedUp: 9, unit: "player" });
+    expect(m.embeds![0].description).toContain(`<t:${at.getTime() / 1000}:R>`);
+    expect(m.embeds![0].description).toContain("1 spot left.");
+    expect(closingSoonMessage({ name: "Cup", url: "u", joinUrl: "j", closesAt: at, spotsLeft: null, signedUp: 1, unit: "team" }).embeds![0].description).toContain("1 team signed up");
+  });
+  it("lists upcoming matches with times and places", () => {
+    const m = upcomingMessage({ name: "Cup", url: "u", matches: [{ at: new Date(0), p1: "Owls", p2: "Hawks", round: "Final", place: "Table 2" }] });
+    expect(m.embeds![0].description).toBe("<t:0:t> (<t:0:R>) · **Owls** vs **Hawks** · Final · Table 2");
+  });
+});

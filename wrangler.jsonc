@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "laurel",
-  "main": ".open-next/worker.js",
+  "main": "custom-worker.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
@@ -16,6 +16,8 @@
     { "name": "JOIN_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } },
     { "name": "WRITE_LIMITER", "namespace_id": "1002", "simple": { "limit": 10, "period": 60 } }
   ],
+  // Discord reminders every 15 minutes (custom-worker.ts); CRON_SECRET is a secret like DATABASE_URL
+  "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true }
   // DATABASE_URL is a secret: set it with `npx wrangler secret put DATABASE_URL`
 }

@@ -118,3 +118,37 @@ export const gameMessage = (t: T & { round: string; game: number; p1: string; p2
     },
   ],
 });
+
+/** Discord shows <t:…> timestamps in each reader's own time zone; :R reads "in 2 hours". */
+export const discordTime = (d: Date, style: "R" | "t" = "R") => `<t:${Math.floor(d.getTime() / 1000)}:${style}>`;
+
+/** Sign-ups close soon (sent once per close time). */
+export const closingSoonMessage = (t: T & { joinUrl: string; closesAt: Date; spotsLeft: number | null; signedUp: number; unit: string }): DiscordMessage => ({
+  embeds: [
+    {
+      title: `⏰ Sign-ups close soon: ${cut(t.name, 230)}`,
+      url: t.joinUrl,
+      color: 0xf59e0b,
+      description: [
+        `Sign-ups close ${discordTime(t.closesAt)}.`,
+        t.spotsLeft !== null ? `${t.spotsLeft} spot${t.spotsLeft === 1 ? "" : "s"} left.` : `${t.signedUp} ${t.unit}${t.signedUp === 1 ? "" : "s"} signed up so far.`,
+        `[Sign up here](${t.joinUrl})`,
+      ].join("\n"),
+    },
+  ],
+});
+
+/** Scheduled matches starting soon, all in one message per tournament. */
+export const upcomingMessage = (t: T & { matches: { at: Date; p1: string; p2: string; round: string; place: string | null }[] }): DiscordMessage => ({
+  embeds: [
+    {
+      title: `🕖 Coming up: ${cut(t.name, 240)}`,
+      url: t.url,
+      color: 0x8b5cf6,
+      description: t.matches
+        .slice(0, 15)
+        .map((m) => `${discordTime(m.at, "t")} (${discordTime(m.at)}) · **${esc(m.p1)}** vs **${esc(m.p2)}** · ${esc(m.round)}${m.place ? ` · ${esc(m.place)}` : ""}`)
+        .join("\n"),
+    },
+  ],
+});

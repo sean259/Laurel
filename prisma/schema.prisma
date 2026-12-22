@@ -82,6 +82,8 @@ model Tournament {
   discordResults Boolean @default(true)
   // Also post each game of a best-of series as it's entered
   discordGames   Boolean @default(false)
+  // The sign-up close time a "closing soon" reminder was posted for (a new time gets a new reminder)
+  closeReminderFor DateTime?
   announcement         String?
   announcementAt       DateTime?
   // Entry fee shown to players (free text, e.g. "₱200 per team"); organizers tick who has paid
@@ -180,6 +182,8 @@ model Match {
   // Optional schedule set by the organizer: when, and where (court, table, lobby or room code)
   // Best-of series played game by game: who won each game so far (1 = first entry, 2 = second)
   games              Int[]          @default([])
+  // The scheduled time a "coming up" reminder was posted for (rescheduling gets a new reminder)
+  remindedFor        DateTime?
   // Team games: the organizer's "player of the match" (a name from either roster)
   mvp                String?
   scheduledAt        DateTime?
