@@ -78,6 +78,13 @@ model Tournament {
   // A pinned message from the organizers, shown at the top of the tournament page
   announcement         String?
   announcementAt       DateTime?
+  // Entry fee shown to players (free text, e.g. "₱200 per team"); organizers tick who has paid
+  entryFee             String?
+  // Page color for this tournament (a name from lib/accents.ts); null = the site's color
+  accent               String?
+  // When the banner image last changed (also busts its cache); null = no banner
+  bannerAt             DateTime?
+  banner               TournamentBanner?
   visibility           Visibility       @default(PUBLIC)
   // Match length: 1 = a single game, 3/5/7 = best-of series (scores are games won).
   // finalsBestOf overrides it for the final (and double-elimination grand final); null = same.
@@ -104,6 +111,8 @@ model Participant {
   members      String[]   @default([])
   // Squads: each member's role, by position in members ("" = none picked)
   memberRoles  String[]   @default([])
+  // Entry fee paid (ticked by an organizer)
+  paid         Boolean    @default(false)
   // Solo: SHA-256 of the secret key given to the player at sign-up, so they can report their own scores
   playerKey    String?
   checkedIn    Boolean    @default(false)
@@ -127,6 +136,8 @@ model Player {
   checkedIn    Boolean    @default(false)
   // Squads: the role a teammate or free agent picked
   role         String?
+  // Random teams: entry fee paid (ticked by an organizer)
+  paid         Boolean    @default(false)
   tournamentId String
   tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   createdAt    DateTime   @default(now())
@@ -200,4 +211,14 @@ model WaitlistEntry {
   createdAt    DateTime   @default(now())
 
   @@index([tournamentId, createdAt])
+}
+
+/// A tournament's banner image (WebP or JPEG, resized in the browser before upload). Kept apart
+/// from Tournament so lists of tournaments don't load image bytes.
+model TournamentBanner {
+  tournamentId String     @id
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  data         Bytes
+  type         String
+  updatedAt    DateTime   @updatedAt
 }

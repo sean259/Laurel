@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const { name, game, format, teamSize, teamMode, bestOf, finalsBestOf, groupCount, advancePerGroup, thirdPlace, roles, rules, prizes, registrationOpen, visibility, participants } = parsed.data;
+  const { name, game, format, teamSize, teamMode, bestOf, finalsBestOf, groupCount, advancePerGroup, thirdPlace, roles, rules, prizes, entryFee, accent, registrationOpen, visibility, participants } = parsed.data;
   const squads = teamSize > 1 && teamMode === "SQUADS";
   const pool = teamSize > 1 && !squads; // random teams: players wait in the pool to be mixed
 
@@ -43,6 +43,8 @@ export async function POST(req: Request) {
       roles: teamSize > 1 ? roles : [],
       rules: rules || null,
       prizes,
+      entryFee: entryFee || null,
+      accent: accent ?? null,
       registrationOpen,
       visibility,
       ownerId,

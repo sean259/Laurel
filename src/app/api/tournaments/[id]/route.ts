@@ -25,7 +25,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const { name, game, format, teamSize, teamMode, bestOf, finalsBestOf, groupCount, advancePerGroup, thirdPlace, roles, rules, prizes, registrationOpen, checkInOpen, visibility, maxEntries, registrationClosesAt, participants, previousParticipants } =
+  const { name, game, format, teamSize, teamMode, bestOf, finalsBestOf, groupCount, advancePerGroup, thirdPlace, roles, rules, prizes, entryFee, accent, registrationOpen, checkInOpen, visibility, maxEntries, registrationClosesAt, participants, previousParticipants } =
     parsed.data;
   const closesAt = registrationClosesAt ? new Date(registrationClosesAt) : registrationClosesAt; // Date, null (clear) or undefined
   if (closesAt && closesAt <= new Date()) {
@@ -107,6 +107,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
         // Rules and prizes can change at any time.
         ...(rules !== undefined && { rules: rules || null }),
         ...(prizes !== undefined && { prizes }),
+        ...(entryFee !== undefined && { entryFee: entryFee || null }),
+        ...(accent !== undefined && { accent }),
         ...(visibility !== undefined && { visibility }),
         ...(maxEntries !== undefined && { maxEntries }),
         ...(closesAt !== undefined && { registrationClosesAt: closesAt }),
@@ -137,6 +139,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
       // Check-ins are kept the same way.
       const here = new Set([...tournament.players, ...tournament.participants].filter((p) => p.checkedIn).map((p) => p.name.toLowerCase()));
       const inOf = (name: string) => here.has(name.toLowerCase());
+      // ...and who has paid.
+      const paidSet = new Set([...tournament.players, ...tournament.participants].filter((p) => p.paid).map((p) => p.name.toLowerCase()));
+      const paidOf = (name: string) => paidSet.has(name.toLowerCase());
       // Squads keep their team invite links (matched by team name).
       const invites = new Map(tournament.participants.flatMap((p) => (p.inviteCode ? [[p.name.toLowerCase(), p.inviteCode] as const] : [])));
       const teamKeys = new Map(tournament.participants.flatMap((p) => (p.playerKey ? [[p.name.toLowerCase(), p.playerKey] as const] : [])));
@@ -154,15 +159,16 @@ export async function PATCH(req: Request, { params }: Ctx) {
             playerKey: teamKeys.get(s.name.toLowerCase()) ?? null,
             inviteCode: invites.get(s.name.toLowerCase()) ?? null,
             checkedIn: inOf(s.name),
+            paid: paidOf(s.name),
             seed: i + 1,
             tournamentId: id,
           })),
         });
       } else if (nowPool) {
-        await tx.player.createMany({ data: list.map((p) => ({ name: p, playerKey: keyOf(p), checkedIn: inOf(p), tournamentId: id })) });
+        await tx.player.createMany({ data: list.map((p) => ({ name: p, playerKey: keyOf(p), checkedIn: inOf(p), paid: paidOf(p), tournamentId: id })) });
       } else {
         await tx.participant.createMany({
-          data: list.map((p, i) => ({ name: p, playerKey: keyOf(p), checkedIn: inOf(p), seed: i + 1, tournamentId: id })),
+          data: list.map((p, i) => ({ name: p, playerKey: keyOf(p), checkedIn: inOf(p), paid: paidOf(p), seed: i + 1, tournamentId: id })),
         });
       }
     } else if (participants) {

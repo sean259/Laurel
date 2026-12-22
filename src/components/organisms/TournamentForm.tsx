@@ -9,7 +9,9 @@ import { BEST_OF_OPTIONS, bestOfLabel } from "@/lib/series";
 import { GAMES, findGame, presetSummary, type GamePreset } from "@/lib/games";
 import { MAX_SUBS } from "@/lib/squads";
 import { teamCount } from "@/lib/teams";
-import { MAX_ENTRIES, MAX_PRIZES, MAX_TEAM_SIZE, PRIZE_MAX, RULES_MAX, entriesError, minEntries, type TeamMode } from "@/lib/validation";
+import { ACCENTS, swatch } from "@/lib/accents";
+import { BannerUpload } from "../molecules/BannerUpload";
+import { FEE_MAX, MAX_ENTRIES, MAX_PRIZES, MAX_TEAM_SIZE, PRIZE_MAX, RULES_MAX, entriesError, minEntries, type TeamMode } from "@/lib/validation";
 import { ordinal as placeLabel } from "@/lib/ordinal";
 import { Alert } from "../atoms/Alert";
 import { Button } from "../atoms/Button";
@@ -43,6 +45,9 @@ type Existing = {
   roles: string[];
   rules: string;
   prizes: string[];
+  entryFee: string;
+  accent: string | null;
+  bannerAt: string | null;
   registrationOpen: boolean;
   visibility: Visibility;
   started: boolean;
@@ -75,6 +80,8 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
   const [roles, setRoles] = useState((tournament?.roles ?? []).join(", "));
   const roleList = roles.split(",").map((r) => r.trim()).filter(Boolean);
   const [rules, setRules] = useState(tournament?.rules ?? "");
+  const [entryFee, setEntryFee] = useState(tournament?.entryFee ?? "");
+  const [accent, setAccent] = useState<string | null>(tournament?.accent ?? null);
   const [prizes, setPrizes] = useState<string[]>(() => {
     const p = [...(tournament?.prizes ?? [])];
     while (p.length < 3) p.push("");
@@ -137,6 +144,8 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
       roles: teamSize > 1 ? roleList : [],
       rules: rules.trim(),
       prizes: prizes.map((p) => p.trim()),
+      entryFee: entryFee.trim(),
+      accent,
       registrationOpen: signups,
       visibility,
       // Only send the list when it was edited, along with the list it was edited from, so the
@@ -470,7 +479,10 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
         </Step>
 
         <Step n={4} title="Rules and prizes">
-          <p className="-mt-2 text-sm text-muted">Optional. Shown on the tournament page, and prizes also on the sign-up page.</p>
+          <p className="-mt-2 text-sm text-muted">Optional. Shown on the tournament page, and the fee and prizes also on the sign-up page.</p>
+          <Field label="Entry fee" optional hint="Players see this when they sign up. On the tournament page you can tick who has paid.">
+            <Input value={entryFee} onChange={(e) => setEntryFee(e.target.value)} maxLength={FEE_MAX} placeholder="e.g. ₱200 per team, pay at the desk" />
+          </Field>
           <fieldset>
             <legend className="mb-2 text-sm font-medium text-ink">
               Prizes <span className="font-normal text-subtle">(optional)</span>
@@ -506,7 +518,37 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
           </Field>
         </Step>
 
-        <Step n={5} title="Who can see it">
+        <Step n={5} title="Banner and color">
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-ink">
+              Color <span className="font-normal text-subtle">(buttons, highlights and the bracket on this tournament&apos;s pages)</span>
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              {[{ id: null, label: "Laurel", color: "var(--c-accent)" }, ...ACCENTS.map((a) => ({ id: a.id as string | null, label: a.label, color: swatch(a) }))].map((c) => (
+                <label key={c.label} className="cursor-pointer">
+                  <input type="radio" name="accent" className="peer sr-only" checked={accent === c.id} onChange={() => setAccent(c.id)} />
+                  <span className="flex items-center gap-2 rounded-full border border-line py-1.5 pr-3.5 pl-1.5 text-sm font-medium text-ink transition peer-checked:border-ink peer-checked:ring-2 peer-checked:ring-ink/15 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent hover:border-line-strong">
+                    <span aria-hidden className="h-6 w-6 rounded-full ring-1 ring-black/10" style={{ background: c.color }} />
+                    {c.label}
+                  </span>
+                </label>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-muted">&ldquo;Laurel&rdquo; follows the site&apos;s color, which changes with the seasonal theme.</p>
+          </fieldset>
+          <div>
+            <p className="mb-2 text-sm font-medium text-ink">
+              Banner <span className="font-normal text-subtle">(optional)</span>
+            </p>
+            {editing ? (
+              <BannerUpload tournamentId={tournament.id} bannerAt={tournament.bannerAt} />
+            ) : (
+              <p className="rounded-2xl bg-surface-sunken px-4 py-3 text-sm text-muted">You can add a banner image after creating the tournament, from Edit.</p>
+            )}
+          </div>
+        </Step>
+
+        <Step n={6} title="Who can see it">
           <fieldset>
             <legend className="sr-only">Visibility</legend>
             <div className="grid gap-3 sm:grid-cols-3">

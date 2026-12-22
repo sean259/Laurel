@@ -50,6 +50,8 @@ export async function POST(req: Request, { params }: Ctx) {
       roles: t.roles,
       rules: t.rules,
       prizes: t.prizes,
+      entryFee: t.entryFee,
+      accent: t.accent,
       visibility: t.visibility,
       maxEntries: t.maxEntries,
       // Sign-ups start closed so the organizer can adjust things first (the old close time has passed anyway).
@@ -70,5 +72,13 @@ export async function POST(req: Request, { params }: Ctx) {
     },
     select: { id: true },
   });
+  // The banner comes along too.
+  const banner = await db.tournamentBanner.findUnique({ where: { tournamentId: id } });
+  if (banner) {
+    await db.$transaction([
+      db.tournamentBanner.create({ data: { tournamentId: created.id, data: banner.data, type: banner.type } }),
+      db.tournament.update({ where: { id: created.id }, data: { bannerAt: new Date() } }),
+    ]);
+  }
   return NextResponse.json({ id: created.id }, { status: 201 });
 }

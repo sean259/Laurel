@@ -14,6 +14,7 @@ export function ActionButton({
   variant = "primary",
   inverse = false,
   align = "end",
+  confirm,
 }: {
   url: string;
   label: string;
@@ -22,12 +23,15 @@ export function ActionButton({
   /** Set when placed on a dark surface, so the error text stays readable. */
   inverse?: boolean;
   align?: "start" | "end";
+  /** Ask this first (e.g. a warning); cancelling does nothing. */
+  confirm?: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function run() {
+    if (confirm && !window.confirm(confirm)) return;
     setBusy(true);
     setError(null);
     const res = await fetch(url, { method: "POST" });

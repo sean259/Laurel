@@ -5,13 +5,19 @@ import { SectionHeading } from "../molecules/SectionHeading";
 import { Linkified } from "../molecules/Linkified";
 
 /** What players are playing for and the rules they play by. Renders nothing when neither is set. */
-export function RulesAndPrizes({ rules, prizes }: { rules: string | null; prizes: string[] }) {
+export function RulesAndPrizes({ rules, prizes, entryFee = null }: { rules: string | null; prizes: string[]; entryFee?: string | null }) {
   const won = prizes.map((prize, i) => ({ place: i + 1, prize })).filter((p) => p.prize);
-  if (!rules && won.length === 0) return null;
+  if (!rules && won.length === 0 && !entryFee) return null;
   const both = !!rules && won.length > 0;
   return (
     <section id="rules" className="scroll-mt-24">
-      <SectionHeading title={both ? "Prizes and rules" : rules ? "Rules" : "Prizes"} />
+      <SectionHeading title={both ? "Prizes and rules" : rules ? "Rules" : won.length ? "Prizes" : "Entry fee"} />
+      {entryFee && (
+        <p className="mb-4 inline-flex items-center gap-2 rounded-xl bg-surface-sunken px-3.5 py-2 text-sm text-ink">
+          <span className="font-semibold">Entry fee</span>
+          <span className="text-muted">{entryFee}</span>
+        </p>
+      )}
       <div className={both ? "grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : ""}>
         {won.length > 0 && (
           <Card padding="none" radius="2xl" className="overflow-hidden">

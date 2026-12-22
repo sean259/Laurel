@@ -696,3 +696,39 @@
     display: none !important;
   }
 }
+
+/*
+ * A tournament's own color (lib/accents.ts): the page wrapper gets data-accent and --ah/--ac/--al
+ * (hue, chroma, lightness) and --a-on. Utilities read --c-* where they're used (@theme inline),
+ * so setting them on the wrapper recolors everything inside it.
+ */
+[data-accent] {
+  --c-accent: oklch(var(--al) var(--ac) var(--ah));
+  --c-accent-hover: oklch(calc(var(--al) + 0.07) var(--ac) var(--ah));
+  --c-accent-strong: oklch(calc(var(--al) - 0.06) var(--ac) var(--ah));
+  --c-on-accent: var(--a-on);
+  --c-accent-soft: oklch(0.975 calc(var(--ac) * 0.15) var(--ah));
+  --c-accent-line: oklch(0.86 calc(var(--ac) * 0.6) var(--ah));
+  --c-accent-ink: oklch(0.5 var(--ac) var(--ah));
+  --c-accent-tint: oklch(0.95 calc(var(--ac) * 0.3) var(--ah));
+  --c-accent-tint-ink: oklch(0.38 calc(var(--ac) * 0.7) var(--ah));
+  --c-focus: oklch(0.6 var(--ac) var(--ah));
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [data-accent] {
+    --c-accent-strong: oklch(calc(var(--al) + 0.03) var(--ac) var(--ah));
+    --c-accent-soft: oklch(var(--al) var(--ac) var(--ah) / 0.09);
+    --c-accent-line: oklch(var(--al) var(--ac) var(--ah) / 0.35);
+    --c-accent-ink: oklch(0.82 var(--ac) var(--ah));
+    --c-accent-tint: oklch(var(--al) var(--ac) var(--ah) / 0.18);
+    --c-accent-tint-ink: oklch(0.9 calc(var(--ac) * 0.5) var(--ah));
+  }
+}
+:root[data-theme="dark"] [data-accent] {
+  --c-accent-strong: oklch(calc(var(--al) + 0.03) var(--ac) var(--ah));
+  --c-accent-soft: oklch(var(--al) var(--ac) var(--ah) / 0.09);
+  --c-accent-line: oklch(var(--al) var(--ac) var(--ah) / 0.35);
+  --c-accent-ink: oklch(0.82 var(--ac) var(--ah));
+  --c-accent-tint: oklch(var(--al) var(--ac) var(--ah) / 0.18);
+  --c-accent-tint-ink: oklch(0.9 calc(var(--ac) * 0.5) var(--ah));
+}

@@ -16,6 +16,7 @@ export function TournamentHero({
   third,
   actions,
   back = { href: "/tournaments", label: "All tournaments" },
+  banner,
 }: {
   name: string;
   status: TournamentStatus;
@@ -29,9 +30,18 @@ export function TournamentHero({
   third?: string | null;
   actions?: ReactNode;
   back?: { href: string; label: string };
+  /** The organizer's banner image URL, shown behind the header (faded into it so text stays readable). */
+  banner?: string | null;
 }) {
   return (
-    <section className="relative overflow-hidden rounded-3xl border border-inverse-line bg-inverse px-6 py-8 text-white sm:px-10 sm:py-10">
+    <section className={`relative overflow-hidden rounded-3xl border border-inverse-line bg-inverse px-6 py-8 text-white sm:px-10 sm:py-10 ${banner ? "pt-28 sm:pt-44" : ""}`}>
+      {banner && (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={banner} alt="" aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-full max-h-[28rem] w-full object-cover" />
+          <div aria-hidden className="pointer-events-none absolute inset-0 bg-linear-to-t from-inverse from-35% via-inverse/75 to-inverse/10" />
+        </>
+      )}
       <div aria-hidden className="season-glow pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-accent-strong/20 blur-3xl" />
       <span aria-hidden className="season-corner pointer-events-none" />
       <span aria-hidden className="season-hang pointer-events-none" />

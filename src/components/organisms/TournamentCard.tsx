@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { accentStyle, findAccent } from "@/lib/accents";
+import { bannerUrl } from "@/lib/banner";
 import type { Tournament } from "@prisma/client";
 import { formatLabel, visibilityLabel } from "@/lib/formats";
 import type { Progress } from "@/lib/progress";
@@ -19,7 +21,8 @@ export function TournamentCard({
   unit = "player",
   cornerSpace = false,
 }: {
-  tournament: Pick<Tournament, "id" | "name" | "game" | "status" | "format" | "teamSize" | "createdAt" | "visibility" | "registrationOpen">;
+  tournament: Pick<Tournament, "id" | "name" | "game" | "status" | "format" | "teamSize" | "createdAt" | "visibility" | "registrationOpen"> &
+    Partial<Pick<Tournament, "accent" | "bannerAt">>;
   players: number;
   mine: boolean;
   /** What the count is: players, or teams for squad tournaments. */
@@ -34,9 +37,15 @@ export function TournamentCard({
   return (
     <Link
       href={`/tournaments/${t.id}`}
+      data-accent={findAccent(t.accent) ? "" : undefined}
+      style={accentStyle(t.accent)}
       className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-surface p-5 pt-6 transition duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-lg hover:shadow-elevate motion-reduce:hover:translate-y-0"
     >
-      <span aria-hidden className={`absolute inset-x-0 top-0 h-1 ${stripe[t.status]} opacity-80 transition-opacity group-hover:opacity-100`} />
+      {t.bannerAt && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={bannerUrl({ id: t.id, bannerAt: t.bannerAt })!} alt="" aria-hidden loading="lazy" className="-mx-5 -mt-6 mb-5 aspect-[3/1] w-[calc(100%+2.5rem)] max-w-none object-cover" />
+      )}
+      <span aria-hidden className={`absolute inset-x-0 top-0 z-10 h-1 ${stripe[t.status]} opacity-80 transition-opacity group-hover:opacity-100`} />
       <div className="flex items-start gap-3">
         <span
           aria-hidden

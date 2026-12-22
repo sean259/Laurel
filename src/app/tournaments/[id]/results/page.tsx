@@ -7,6 +7,7 @@ import { canView, currentAccount, roleIn } from "@/lib/access";
 import { getDb } from "@/lib/db";
 import { formatLabel } from "@/lib/formats";
 import { computePlacements } from "@/lib/placements";
+import { accentStyle, findAccent } from "@/lib/accents";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +58,7 @@ export default async function ResultsPage({ params }: Props) {
   const origin = await siteOrigin();
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6" data-accent={findAccent(t.accent) ? "" : undefined} style={accentStyle(t.accent)}>
       {back}
       <ShareResults
         name={t.name}
@@ -66,6 +67,7 @@ export default async function ResultsPage({ params }: Props) {
         rows={rows}
         url={`${origin}/tournaments/${t.id}`}
         shareable={t.visibility !== "PRIVATE"}
+        hue={findAccent(t.accent)?.h}
       />
     </div>
   );

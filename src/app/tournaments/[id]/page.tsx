@@ -23,6 +23,10 @@ import { PlayerProvider, type SlimMatch } from "@/components/organisms/PlayerCon
 import { PlayerLinks } from "@/components/organisms/PlayerLinks";
 import { CheckInPanel } from "@/components/organisms/CheckInPanel";
 import { FinalPlacements } from "@/components/organisms/FinalPlacements";
+import { EntryFees } from "@/components/organisms/EntryFees";
+import { SeedingControl } from "@/components/organisms/SeedingControl";
+import { accentStyle, findAccent } from "@/lib/accents";
+import { bannerUrl } from "@/lib/banner";
 import { DownloadResultsButton } from "@/components/molecules/DownloadResultsButton";
 import { siteOrigin } from "@/lib/origin";
 import { RulesAndPrizes } from "@/components/organisms/RulesAndPrizes";
@@ -85,6 +89,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     // Unlisted and private tournaments stay out of search engines.
     ...(t.visibility !== "PUBLIC" && { robots: { index: false, follow: false } }),
   };
+}
+
+/** The seeding editor for organizers; everyone else just sees the list. */
+function Seeding({ canManage, tournamentId, entries, children }: { canManage: boolean; tournamentId: string; entries: { id: string; name: string; detail?: string }[]; children: React.ReactNode }) {
+  return canManage ? (
+    <SeedingControl tournamentId={tournamentId} entries={entries}>
+      {children}
+    </SeedingControl>
+  ) : (
+    <>{children}</>
+  );
 }
 
 export default async function TournamentPage({ params }: Props) {
@@ -209,8 +224,18 @@ export default async function TournamentPage({ params }: Props) {
     ...(tournament.visibility === "PUBLIC" ? [] : [visibilityLabel(tournament.visibility)]),
   ];
 
+  // Entry fees: who has paid is per team (squads, solo) or per player (random teams).
+  const feeEntries = (teams ? players : participants).map((p) => ({ name: p.name, paid: p.paid }));
+  const unpaid = tournament.entryFee ? feeEntries.filter((e) => !e.paid).length : 0;
   const startButton = (
-    <ActionButton url={`/api/tournaments/${tournament.id}/start`} label="Start tournament" busyLabel="Generating bracket…" variant="accent" align="start" />
+    <ActionButton
+      url={`/api/tournaments/${tournament.id}/start`}
+      label="Start tournament"
+      busyLabel="Generating bracket…"
+      variant="accent"
+      align="start"
+      confirm={unpaid ? `${plural(unpaid, teams || !squads ? "player" : "team")} ${unpaid === 1 ? "hasn't" : "haven't"} paid the entry fee yet. Start anyway?` : undefined}
+    />
   );
   const editLink = (label: string) => (
     <ButtonLink href={`/tournaments/${tournament.id}/edit`} variant="secondary" size="sm">
@@ -270,7 +295,7 @@ export default async function TournamentPage({ params }: Props) {
       ];
 
   return (
-    <div className="rise-in space-y-10">
+    <div className="rise-in space-y-10" data-accent={findAccent(tournament.accent) ? "" : undefined} style={accentStyle(tournament.accent)}>
       <TournamentHero
         name={tournament.name}
         status={status}
@@ -280,6 +305,7 @@ export default async function TournamentPage({ params }: Props) {
         runnerUp={champion ? (names[findRunnerUp(format, ids, matches) ?? ""] ?? null) : null}
         third={champion ? (names[findThirdPlace(matches) ?? ""] ?? null) : null}
         back={canManage ? { href: "/dashboard", label: "My tournaments" } : undefined}
+        banner={bannerUrl(tournament)}
         actions={
           <>
             {/* Private tournaments can only be opened by the organizer, so there's nothing to share. */}
@@ -348,7 +374,7 @@ export default async function TournamentPage({ params }: Props) {
               </ButtonLink>
             </Card>
           )}
-          <RulesAndPrizes rules={tournament.rules} prizes={tournament.prizes} />
+          <RulesAndPrizes rules={tournament.rules} prizes={tournament.prizes} entryFee={status === "DRAFT" ? tournament.entryFee : null} />
 
           {squads ? (
             <section>
@@ -360,7 +386,9 @@ export default async function TournamentPage({ params }: Props) {
               {participants.length === 0 ? (
                 <EmptyState compact title="No teams have signed up yet" body={canManage ? "Share the sign-up link or add squads in Edit." : undefined} />
               ) : (
-                <TeamGrid teams={participants} canRename={canManage} starters={teamSize} needs={teamSize} roles={tournament.roles} />
+                <Seeding tournamentId={tournament.id} canManage={canManage} entries={participants.map((p) => ({ id: p.id, name: p.name, detail: plural(p.members.length, "player") }))}>
+                  <TeamGrid teams={participants} canRename={canManage} starters={teamSize} needs={teamSize} roles={tournament.roles} />
+                </Seeding>
               )}
               {agents.length > 0 && (
                 <div className="mt-6">
@@ -396,7 +424,11 @@ export default async function TournamentPage({ params }: Props) {
                     )
                   }
                 />
-                {mixed && <TeamGrid teams={participants} canRename={canManage} />}
+                {mixed && (
+                  <Seeding tournamentId={tournament.id} canManage={canManage} entries={participants.map((p) => ({ id: p.id, name: p.name, detail: p.members.join(", ") }))}>
+                    <TeamGrid teams={participants} canRename={canManage} />
+                  </Seeding>
+                )}
               </section>
               <section>
                 <SectionHeading title="Players" count={players.length} />
@@ -413,7 +445,9 @@ export default async function TournamentPage({ params }: Props) {
               {participants.length === 0 ? (
                 <EmptyState compact title="No one has signed up yet" body={canManage ? "Share the sign-up link or add names in Edit." : undefined} />
               ) : (
-                <SeedList entries={participants} />
+                <Seeding tournamentId={tournament.id} canManage={canManage} entries={participants.map((p) => ({ id: p.id, name: p.name }))}>
+                  <SeedList entries={participants} />
+                </Seeding>
               )}
             </section>
           )}
@@ -437,6 +471,7 @@ export default async function TournamentPage({ params }: Props) {
                       rows: placements.map((p) => ({ label: p.label, place: p.from, names: p.participantIds.map((pid) => names[pid] ?? "?"), prize: tournament.prizes[p.from - 1] || null })),
                       url: `${await siteOrigin()}/tournaments/${tournament.id}`,
                       shareable: tournament.visibility !== "PRIVATE",
+                      hue: findAccent(tournament.accent)?.h,
                     }}
                   />
                   <ButtonLink href={`/tournaments/${tournament.id}/results`} variant="secondary" size="sm">
@@ -495,6 +530,9 @@ export default async function TournamentPage({ params }: Props) {
             </section>
           )}
         </>
+      )}
+      {canManage && tournament.entryFee && (
+        <EntryFees tournamentId={tournament.id} fee={tournament.entryFee} entries={feeEntries} unit={teams || !squads ? "player" : "team"} />
       )}
       {canManage && <PlayerLinks tournamentId={tournament.id} players={linkPlayers} />}
       {isOwner && <Helpers tournamentId={tournament.id} emails={tournament.helpers.map((h) => h.email)} />}

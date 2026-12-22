@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseSquadLine, squadsError } from "./squads";
+import { ACCENTS } from "./accents";
 
 const name = z.string().trim().min(1, "Name is required").max(100);
 const format = z.enum(["SINGLE_ELIMINATION", "DOUBLE_ELIMINATION", "ROUND_ROBIN", "SWISS", "GROUPS"]);
@@ -12,6 +13,9 @@ const role = z.string().trim().max(20, "Roles can be up to 20 characters");
 const roles = z.array(role.min(1)).max(12, "At most 12 roles");
 export const RULES_MAX = 3000;
 export const ANNOUNCEMENT_MAX = 500;
+export const FEE_MAX = 60;
+const entryFee = z.string().trim().max(FEE_MAX, `The entry fee can be up to ${FEE_MAX} characters`);
+const accent = z.enum(ACCENTS.map((a) => a.id) as [string, ...string[]]);
 export const MAX_HELPERS = 10;
 export const PRIZE_MAX = 60;
 export const MAX_PRIZES = 8;
@@ -75,6 +79,8 @@ export const createTournamentSchema = z
     roles: roles.default([]),
     rules: rules.optional(),
     prizes: prizes.default([]),
+    entryFee: entryFee.optional(),
+    accent: accent.nullable().optional(),
     registrationOpen: z.boolean().default(false),
     visibility: visibility.default("PUBLIC"),
     // Solo: the bracket entries in seed order. Teams: the pool of players to mix.
@@ -107,6 +113,8 @@ export const updateTournamentSchema = z.object({
   roles: roles.optional(),
   rules: rules.nullable().optional(), // "" or null clears them
   prizes: prizes.optional(),
+  entryFee: entryFee.nullable().optional(), // "" or null clears it
+  accent: accent.nullable().optional(),
   registrationOpen: z.boolean().optional(),
   checkInOpen: z.boolean().optional(),
   visibility: visibility.optional(),

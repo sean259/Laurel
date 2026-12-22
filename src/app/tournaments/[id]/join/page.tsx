@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { ordinal } from "@/lib/ordinal";
+import { accentStyle, findAccent } from "@/lib/accents";
+import { bannerUrl } from "@/lib/banner";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db";
@@ -50,7 +52,9 @@ export default async function JoinPage({ params, searchParams }: Props) {
   const open = state === "open" || state === "full";
 
   return (
+    <div data-accent={findAccent(t.accent) ? "" : undefined} style={accentStyle(t.accent)}>
     <CenteredPanel
+      banner={bannerUrl(t)}
       eyebrow="Sign up for"
       title={t.name}
       description={
@@ -78,6 +82,11 @@ export default async function JoinPage({ params, searchParams }: Props) {
               </>
             )}
           </p>
+          {t.entryFee && (
+            <p className="mt-3 text-sm">
+              <span className="font-semibold text-ink">Entry fee:</span> {t.entryFee}
+            </p>
+          )}
           {t.prizes.some(Boolean) && (
             <p className="mt-3 inline-flex flex-wrap justify-center gap-x-3 gap-y-1 rounded-xl bg-accent-tint px-3 py-2 text-sm text-accent-tint-ink">
               <span className="font-semibold">Prizes</span>
@@ -129,5 +138,6 @@ export default async function JoinPage({ params, searchParams }: Props) {
         </div>
       )}
     </CenteredPanel>
+    </div>
   );
 }

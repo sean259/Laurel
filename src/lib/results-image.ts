@@ -14,6 +14,8 @@ export type ResultsCard = {
   url: string;
   /** Private tournaments: no link printed. */
   shareable: boolean;
+  /** The tournament's color as an OKLCH hue (lib/accents.ts); default red. */
+  hue?: number;
 };
 
 export const W = 1080;
@@ -93,16 +95,17 @@ async function draw(canvas: HTMLCanvasElement, p: ResultsCard) {
   ctx.fillStyle = "#111014";
   ctx.fillRect(0, 0, W, H);
   const glow = ctx.createRadialGradient(W / 2, 0, 0, W / 2, 0, 900);
-  glow.addColorStop(0, "rgba(220,38,38,0.35)");
-  glow.addColorStop(1, "rgba(220,38,38,0)");
+  const hue = p.hue ?? 25;
+  glow.addColorStop(0, `oklch(0.6 0.2 ${hue} / 0.35)`);
+  glow.addColorStop(1, `oklch(0.6 0.2 ${hue} / 0)`);
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
-  drawMark(ctx, W / 2 - 44, 70, 88, "#ef4444");
+  drawMark(ctx, W / 2 - 44, 70, 88, `oklch(0.66 0.2 ${hue})`);
 
-  ctx.fillStyle = "#f87171";
+  ctx.fillStyle = `oklch(0.74 0.15 ${hue})`;
   ctx.font = `700 24px ${sans}`;
   ctx.letterSpacing = "6px";
   ctx.fillText("FINAL RESULTS", W / 2 + 3, 212);
