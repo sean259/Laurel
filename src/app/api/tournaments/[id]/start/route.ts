@@ -3,6 +3,8 @@ import { getDb } from "@/lib/db";
 import { denyUnlessOwner } from "@/lib/access";
 import { generateInitialMatches } from "@/lib/report";
 import { groupsError } from "@/lib/groups";
+import { shortTeams } from "@/lib/squads";
+import { isSquads } from "@/lib/validation";
 
 // Generates the bracket and moves the tournament from DRAFT to IN_PROGRESS.
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -25,6 +27,13 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error }, { status: 409 });
   }
 
+  if (isSquads(tournament)) {
+    const short = shortTeams(tournament.participants, tournament.teamSize);
+    if (short.length > 0) {
+      const list = short.map((s) => `${s.name} (${s.have} of ${tournament.teamSize})`).join(", ");
+      return NextResponse.json({ error: `Every team needs ${tournament.teamSize} players first. Not full yet: ${list}.` }, { status: 409 });
+    }
+  }
   const { format, groupCount, advancePerGroup, thirdPlace } = tournament;
   if (format === "GROUPS") {
     const problem = groupsError(tournament.participants.length, groupCount, advancePerGroup);

@@ -8,108 +8,154 @@ import { Input } from "../atoms/Input";
 import { Spinner } from "../atoms/Spinner";
 import { CopyField } from "../molecules/CopyField";
 import { Field } from "../molecules/Field";
-import { playerLink, savePlayer } from "@/lib/player-store";
+import { playerLink, savePlayer, savedPlayers, teamLink } from "@/lib/player-store";
 import { MAX_SUBS } from "@/lib/squads";
 
+/** The team a squad invite link points to. */
+export type InviteTeam = { code: string; name: string; have: number };
+
+type Mode = "solo" | "team" | "agent" | "invite";
+type Joined = { name: string; key: string | null; mode: Mode; invite?: string; short?: number };
+
 /**
- * Sign up for a tournament: your name, or for squad tournaments (squadSize > 0) a team name with
- * its players. The person signing up gets the personal link (for squads: the captain's).
+ * Sign up for a tournament. Solo and random teams: your name. Squads (squadSize > 0): sign up a
+ * team (the players you know so far; the rest join from the team's invite link), sign up as a free
+ * agent looking for a team, or, from an invite link, join that team.
  */
-export function JoinForm({ tournamentId, teams, squadSize = 0 }: { tournamentId: string; teams: boolean; squadSize?: number }) {
+export function JoinForm({
+  tournamentId,
+  teams,
+  squadSize = 0,
+  invite,
+  canAddTeam = true,
+}: {
+  tournamentId: string;
+  teams: boolean;
+  squadSize?: number;
+  invite?: InviteTeam;
+  /** Squads: false when the team spots are full (people can still join teams or be free agents). */
+  canAddTeam?: boolean;
+}) {
   const router = useRouter();
-  const [name, setName] = useState("");
   const squad = squadSize > 0;
+  const [mode, setMode] = useState<Mode>(!squad ? "solo" : invite ? "invite" : canAddTeam ? "team" : "agent");
+  const [name, setName] = useState("");
   const [members, setMembers] = useState<string[]>(() => Array(squadSize).fill(""));
   const filled = members.map((m) => m.trim()).filter(Boolean);
-  const canSend = name.trim() !== "" && (!squad || filled.length >= squadSize);
+  const canSend = name.trim() !== "" && (mode !== "team" || filled.length >= 1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [joined, setJoined] = useState<{ name: string; key: string | null } | null>(null);
+  const [joined, setJoined] = useState<Joined | null>(null);
+
+  function body() {
+    if (mode === "team") return { team: name, members: filled };
+    if (mode === "agent") return { freeAgent: true, name };
+    if (mode === "invite") {
+      // A free agent moving onto this team proves it's them with the key saved at sign-up.
+      const saved = savedPlayers(tournamentId);
+      const mine = saved.find((p) => p.name.toLowerCase() === name.trim().toLowerCase()) ?? saved[0];
+      return { invite: invite!.code, name, ...(mine && { key: mine.key }) };
+    }
+    return { name };
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const res = await fetch(`/api/tournaments/${tournamentId}/join`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(squad ? { team: name, members: filled } : { name }),
-    });
-    setBusy(false);
-    if (!res.ok) {
-      setError((await res.json().catch(() => ({}))).error ?? "Could not sign up");
-      return;
+    try {
+      const res = await fetch(`/api/tournaments/${tournamentId}/join`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body()),
+      });
+      if (!res.ok) return setError((await res.json().catch(() => ({}))).error ?? "Could not sign up");
+      // The key for reporting results: remembered in this browser, and shown as a link.
+      const data = (await res.json().catch(() => ({}))) as { key?: string; invite?: string; short?: number };
+      if (data.key) savePlayer(tournamentId, { name: name.trim(), key: data.key });
+      setJoined({ name: name.trim(), key: data.key ?? null, mode, invite: data.invite, short: data.short });
+      router.refresh();
+    } catch {
+      setError("Couldn't reach the server. Check your connection and try again.");
+    } finally {
+      setBusy(false);
     }
-    // The player's key for reporting their own results: remembered in this browser, and shown as a link.
-    const { key } = (await res.json().catch(() => ({}))) as { key?: string };
-    if (key) savePlayer(tournamentId, { name: name.trim(), key });
-    setJoined({ name: name.trim(), key: key ?? null });
-    router.refresh();
   }
 
-  if (joined) {
-    return (
-      <div role="status" className="text-center">
-        <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-success-soft text-success">
-          <svg aria-hidden viewBox="0 0 16 16" className="h-6 w-6" fill="currentColor">
-            <path d="M6.4 11.2 3.2 8l-1.1 1.1 4.3 4.3 8-8-1.1-1.1z" />
-          </svg>
-        </div>
-        <p className="mt-4 font-display text-2xl font-semibold text-ink">{squad ? `${joined.name} is in!` : <>You&apos;re in, {joined.name}!</>}</p>
-        <p className="mt-2 text-muted">
-          {squad
-            ? "Your team will show up in the bracket when the organizer starts the tournament."
-            : teams
-            ? "The organizer will mix everyone into random teams before the start."
-            : "You'll show up in the bracket when the organizer starts the tournament."}
-        </p>
-        {joined.key && (
-          <div className="mt-6 rounded-2xl border border-line bg-canvas p-4 text-left">
-            <p className="text-sm font-medium text-ink">{squad ? "Your captain's link" : "Your personal link"}</p>
-            <p className="mb-3 mt-1 text-sm text-muted">
-              {squad
-                ? "This browser remembers your team, so you can report your team's results from the tournament page. Save this link to do it from another device, or share it with a teammate who'll report instead."
-                : "This browser remembers you, so you can report your match results from the tournament page. Save this link to do it from another device."}{" "}
-              Keep it private: anyone with it can report for {squad ? "your team" : "you"}.
-            </p>
-            <CopyField value={playerLink(tournamentId, joined.key)} label={`Personal link for ${joined.name}`} />
-          </div>
-        )}
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <ButtonLink href={`/tournaments/${tournamentId}`}>View tournament</ButtonLink>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setJoined(null);
-              setName("");
-              setMembers(Array(squadSize).fill(""));
-            }}
-          >
-            {squad ? "Sign up another team" : "Sign up someone else"}
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  if (joined) return <Success tournamentId={tournamentId} joined={joined} teams={teams} team={invite?.name} onAgain={() => {
+    setJoined(null);
+    setName("");
+    setMembers(Array(squadSize).fill(""));
+  }} />;
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <Field label={squad ? "Team name" : "Your name"} hint={squad ? "This is how your team appears in the bracket." : "This is how you'll appear in the bracket."}>
+      {squad && mode !== "invite" && (
+        <div role="radiogroup" aria-label="How are you signing up?" className="grid grid-cols-2 gap-2 rounded-2xl bg-surface-sunken p-1">
+          {(
+            [
+              ["team", "Sign up a team", canAddTeam],
+              ["agent", "I need a team", true],
+            ] as const
+          ).map(([m, label, enabled]) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={mode === m}
+              disabled={!enabled}
+              onClick={() => {
+                setMode(m);
+                setError(null);
+              }}
+              className={`rounded-xl px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                mode === m ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {squad && !canAddTeam && mode !== "invite" && (
+        <p className="text-xs text-muted">All team spots are taken, but you can still sign up as a free agent to fill a team that&apos;s short.</p>
+      )}
+
+      {mode === "invite" && invite && (
+        <div className="rounded-2xl bg-accent-soft px-4 py-3 text-center">
+          <p className="text-sm text-muted">You&apos;re invited to join</p>
+          <p className="font-display text-2xl font-semibold text-ink">{invite.name}</p>
+          <p className="mt-0.5 text-xs text-muted">
+            {invite.have} of {squadSize} players so far{invite.have >= squadSize ? " · you'd join as a sub" : ""}
+          </p>
+        </div>
+      )}
+      {mode === "agent" && (
+        <p className="text-sm text-muted">
+          No team yet? Add your name to the free agent list. The organizer puts free agents into teams before the start, and captains can invite you to theirs.
+        </p>
+      )}
+
+      <Field
+        label={mode === "team" ? "Team name" : "Your name"}
+        hint={mode === "team" ? "This is how your team appears in the bracket." : mode === "solo" ? "This is how you'll appear in the bracket." : undefined}
+      >
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
           maxLength={60}
           autoFocus
-          autoComplete={squad ? "off" : "nickname"}
-          placeholder={squad ? "e.g. Night Owls" : "e.g. Aurora"}
+          autoComplete={mode === "team" ? "off" : "nickname"}
+          placeholder={mode === "team" ? "e.g. Night Owls" : "e.g. Aurora"}
         />
       </Field>
-      {squad && (
+
+      {mode === "team" && (
         <fieldset>
           <legend className="text-sm font-medium text-ink">Players</legend>
           <p className="mt-0.5 text-xs text-subtle">
-            {squadSize} players, plus up to {MAX_SUBS} subs. Put yourself first if you&apos;re playing.
+            {squadSize} players, plus up to {MAX_SUBS} subs. Only know some names? Fill in what you have: you&apos;ll get a team link for the rest to join.
           </p>
           <ol className="mt-3 grid gap-2 sm:grid-cols-2">
             {members.map((m, i) => (
@@ -120,11 +166,11 @@ export function JoinForm({ tournamentId, teams, squadSize = 0 }: { tournamentId:
                 <Input
                   value={m}
                   onChange={(e) => setMembers(members.map((x, j) => (j === i ? e.target.value : x)))}
-                  required={i < squadSize}
+                  required={i === 0}
                   maxLength={60}
                   compact
                   aria-label={i < squadSize ? `Player ${i + 1}` : `Substitute ${i - squadSize + 1}`}
-                  placeholder={i < squadSize ? `Player ${i + 1}` : "Optional"}
+                  placeholder={i === 0 ? "You, if you're playing" : i < squadSize ? "Optional" : "Sub (optional)"}
                 />
               </li>
             ))}
@@ -136,11 +182,76 @@ export function JoinForm({ tournamentId, teams, squadSize = 0 }: { tournamentId:
           )}
         </fieldset>
       )}
+
       {error && <Alert>{error}</Alert>}
       <Button type="submit" variant="accent" size="lg" block disabled={busy || !canSend}>
         {busy && <Spinner />}
-        {busy ? "Signing up…" : squad ? "Sign up our team" : "Sign me up"}
+        {busy
+          ? "Signing up…"
+          : mode === "team"
+            ? filled.length < squadSize && filled.length > 0
+              ? `Sign up with ${filled.length} of ${squadSize} players`
+              : "Sign up our team"
+            : mode === "invite"
+              ? `Join ${invite?.name}`
+              : mode === "agent"
+                ? "Add me as a free agent"
+                : "Sign me up"}
       </Button>
     </form>
+  );
+}
+
+function Success({ tournamentId, joined, teams, team, onAgain }: { tournamentId: string; joined: Joined; teams: boolean; team?: string; onAgain: () => void }) {
+  const { mode } = joined;
+  const title = mode === "team" ? `${joined.name} is in!` : mode === "invite" ? `You're on ${team}!` : mode === "agent" ? "You're on the free agent list" : `You're in, ${joined.name}!`;
+  const body =
+    mode === "team"
+      ? joined.short
+        ? `Your team needs ${joined.short} more ${joined.short === 1 ? "player" : "players"} before the start. Send them your team link.`
+        : "Your team will show up in the bracket when the organizer starts the tournament."
+      : mode === "invite"
+        ? "You'll play for your team when the organizer starts the tournament."
+        : mode === "agent"
+          ? "The organizer will put you on a team before the start. If a captain sends you their team link, open it to join their team."
+          : teams
+            ? "The organizer will mix everyone into random teams before the start."
+            : "You'll show up in the bracket when the organizer starts the tournament.";
+
+  return (
+    <div role="status" className="text-center">
+      <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-success-soft text-success">
+        <svg aria-hidden viewBox="0 0 16 16" className="h-6 w-6" fill="currentColor">
+          <path d="M6.4 11.2 3.2 8l-1.1 1.1 4.3 4.3 8-8-1.1-1.1z" />
+        </svg>
+      </div>
+      <p className="mt-4 font-display text-2xl font-semibold text-ink">{title}</p>
+      <p className="mt-2 text-muted">{body}</p>
+      {joined.invite && (
+        <div className="mt-6 rounded-2xl border border-accent/40 bg-accent-soft p-4 text-left">
+          <p className="text-sm font-medium text-ink">Team invite link</p>
+          <p className="mb-3 mt-1 text-sm text-muted">Teammates open this to add their own name to {joined.name}. Share it in your team chat.</p>
+          <CopyField value={teamLink(tournamentId, joined.invite)} label={`Invite link for ${joined.name}`} />
+        </div>
+      )}
+      {joined.key && (
+        <div className="mt-4 rounded-2xl border border-line bg-canvas p-4 text-left">
+          <p className="text-sm font-medium text-ink">{mode === "team" ? "Your captain's link" : "Your personal link"}</p>
+          <p className="mb-3 mt-1 text-sm text-muted">
+            This browser remembers you, so you can {mode === "agent" ? "see when you're on a team and" : ""} report results from the tournament page. Save
+            this link to do it from another device. Keep it private: anyone with it can report for {mode === "team" ? "your team" : "you"}.
+          </p>
+          <CopyField value={playerLink(tournamentId, joined.key)} label={`Personal link for ${joined.name}`} />
+        </div>
+      )}
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <ButtonLink href={`/tournaments/${tournamentId}`}>View tournament</ButtonLink>
+        {mode !== "invite" && (
+          <Button variant="secondary" onClick={onAgain}>
+            {mode === "team" ? "Sign up another team" : "Sign up someone else"}
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }

@@ -8,10 +8,11 @@ import { JoinForm } from "@/components/organisms/JoinForm";
 import { CenteredPanel } from "@/components/templates/CenteredPanel";
 import { LocalTime } from "@/components/molecules/LocalTime";
 import { SIGNUP_CLOSED_MESSAGES, signupState } from "@/lib/signups";
+import { INVITE_PATTERN } from "@/lib/player-key";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ team?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -23,8 +24,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function JoinPage({ params }: Props) {
+export default async function JoinPage({ params, searchParams }: Props) {
   const { id } = await params;
+  const { team: code } = await searchParams;
   const t = await getDb().tournament.findUnique({
     where: { id },
     include: { _count: { select: { participants: true, players: true } } },
@@ -35,6 +37,14 @@ export default async function JoinPage({ params }: Props) {
   const signedUp = teams ? t._count.players : t._count.participants;
   const unit = squads ? (signedUp === 1 ? "team has" : "teams have") : signedUp === 1 ? "player has" : "players have";
   const state = signupState(t, signedUp);
+  // A team invite link (?team=code): join that team.
+  const inviteTeam =
+    squads && code && INVITE_PATTERN.test(code)
+      ? await getDb().participant.findFirst({ where: { tournamentId: id, inviteCode: code }, select: { name: true, members: true } })
+      : null;
+  const badInvite = squads && code !== undefined && !inviteTeam;
+  // Squads: full spots only stop new teams; people can still join a team or be free agents.
+  const open = state === "open" || (squads && state === "full");
 
   return (
     <CenteredPanel
@@ -68,8 +78,23 @@ export default async function JoinPage({ params }: Props) {
         </>
       }
     >
-      {state === "open" ? (
-        <JoinForm tournamentId={t.id} teams={teams} squadSize={squads ? t.teamSize : 0} />
+      {badInvite ? (
+        <div className="text-center">
+          <p className="rounded-xl bg-surface-sunken px-4 py-3 text-sm text-muted">
+            This team invite link doesn&apos;t work any more. The team may have been renamed or removed. Ask your captain for a new link.
+          </p>
+          <ButtonLink href={`/tournaments/${t.id}/join`} className="mt-6">
+            Other ways to sign up
+          </ButtonLink>
+        </div>
+      ) : open ? (
+        <JoinForm
+          tournamentId={t.id}
+          teams={teams}
+          squadSize={squads ? t.teamSize : 0}
+          canAddTeam={state === "open"}
+          invite={inviteTeam && code ? { code, name: inviteTeam.name, have: inviteTeam.members.length } : undefined}
+        />
       ) : (
         <div className="text-center">
           <p className="rounded-xl bg-surface-sunken px-4 py-3 text-sm text-muted">

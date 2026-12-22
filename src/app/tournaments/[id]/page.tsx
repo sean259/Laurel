@@ -22,6 +22,8 @@ import { OG_IMAGE } from "@/lib/site";
 import { PlayerProvider, type SlimMatch } from "@/components/organisms/PlayerContext";
 import { PlayerLinks } from "@/components/organisms/PlayerLinks";
 import { CheckInPanel } from "@/components/organisms/CheckInPanel";
+import { FreeAgents } from "@/components/organisms/FreeAgents";
+import { freeAgents, MAX_SUBS, shortTeams } from "@/lib/squads";
 import { UpNext } from "@/components/organisms/UpNext";
 import { LiveRefresh } from "@/components/molecules/LiveRefresh";
 import { bestOfLabel } from "@/lib/series";
@@ -98,6 +100,9 @@ export default async function TournamentPage({ params }: Props) {
   const teams = teamGame && !squads; // random teams: players wait in a pool to be mixed
   const mixed = teams && participants.length > 0;
   const squadPlayers = squads ? participants.reduce((n, p) => n + p.members.length, 0) : 0;
+  // Squads: teams still short of players, and people signed up without a team.
+  const short = squads ? shortTeams(participants, teamSize) : [];
+  const agents = squads && status === "DRAFT" ? freeAgents(players, participants).map((p) => p.name) : [];
   const playerCount = teams ? players.length : participants.length;
   const signups = signupState(tournament, playerCount);
   const signupsOpen = signups === "open";
@@ -206,6 +211,16 @@ export default async function TournamentPage({ params }: Props) {
           done: canStart,
           action: signupsOpen ? undefined : editLink("Add squads"),
         },
+        {
+          label: `Fill every team (${teamSize} players each)`,
+          detail:
+            short.length === 0
+              ? participants.length > 0
+                ? "Every team is full."
+                : "Teams can sign up short-handed and fill up from their invite link."
+              : `Not full yet: ${short.map((s) => `${s.name} (${s.have}/${teamSize})`).join(", ")}.${agents.length ? ` ${plural(agents.length, "free agent")} can fill them.` : ""}`,
+          done: canStart && short.length === 0,
+        },
         { label: "Start the tournament", detail: groups ? "Sign-ups close and the groups are drawn." : `Sign-ups close and the ${formatLabel(format).toLowerCase()} bracket is generated.`, done: false, action: startButton },
       ]
     : teams
@@ -293,7 +308,7 @@ export default async function TournamentPage({ params }: Props) {
               <div>
                 <h2 className="font-display text-xl font-semibold text-ink">Sign-ups are open</h2>
                 <p className="mt-1 text-sm text-muted">
-                  {squads ? "Sign up your team to play in this tournament." : "Add your name to play in this tournament."}
+                  {squads ? "Sign up your team, or join as a free agent if you don’t have one." : "Add your name to play in this tournament."}
                   {tournament.maxEntries !== null && ` ${tournament.maxEntries - playerCount} of ${tournament.maxEntries} spots left.`}
                   {tournament.registrationClosesAt && (
                     <>
@@ -319,7 +334,19 @@ export default async function TournamentPage({ params }: Props) {
               {participants.length === 0 ? (
                 <EmptyState compact title="No teams have signed up yet" body={canManage ? "Share the sign-up link or add squads in Edit." : undefined} />
               ) : (
-                <TeamGrid teams={participants} canRename={canManage} starters={teamSize} />
+                <TeamGrid teams={participants} canRename={canManage} starters={teamSize} needs={teamSize} />
+              )}
+              {agents.length > 0 && (
+                <div className="mt-6">
+                  <FreeAgents
+                    tournamentId={tournament.id}
+                    agents={agents}
+                    teams={participants.map((p) => ({ name: p.name, have: p.members.length }))}
+                    teamSize={teamSize}
+                    maxRoster={teamSize + MAX_SUBS}
+                    canManage={canManage}
+                  />
+                </div>
               )}
             </section>
           ) : teams ? (

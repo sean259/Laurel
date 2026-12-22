@@ -31,3 +31,6 @@ export function savePlayer(tournamentId: string, player: SavedPlayer) {
 /** The personal link: opening it on any device remembers the player there. */
 export const playerLink = (tournamentId: string, key: string) =>
   `${window.location.origin}/tournaments/${tournamentId}?key=${encodeURIComponent(key)}`;
+
+/** A squad's invite link: teammates open it to add themselves to the team. */
+export const teamLink = (tournamentId: string, code: string) => `${window.location.origin}/tournaments/${tournamentId}/join?team=${encodeURIComponent(code)}`;

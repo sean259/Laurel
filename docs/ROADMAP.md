@@ -138,6 +138,7 @@ Browser ──fetch──▶ /api/... route ──Zod validate──▶ Prisma t
 - [x] Double elimination (winners and losers brackets, grand final with bracket reset)
 - [x] Swiss (pairing by record, avoid rematches, Buchholz tiebreak)
 - [ ] Group stage → playoffs (round-robin groups feed a single-elim bracket)
+- [x] Squads: teams can sign up short-handed and fill up from a team invite link; free agents sign up alone and the organizer places them or makes teams from them; full rosters required to start
 - [x] Groups, then playoffs: round-robin groups (2-8, snake-seeded), top 1-4 of each go to a single-elimination playoff drawn automatically
 - [x] Third-place match for single elimination and playoffs
 - [x] QR code for the sign-up link, and a printable poster page

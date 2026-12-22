@@ -8,12 +8,15 @@ export function TeamGrid({
   showSeeds = true,
   canRename = false,
   starters,
+  needs,
 }: {
   teams: Pick<Participant, "id" | "seed" | "name" | "members">[];
   showSeeds?: boolean;
   canRename?: boolean;
   /** Squads: players after this many are marked as subs. */
   starters?: number;
+  /** Squads before the start: flag teams with fewer players than this. */
+  needs?: number;
 }) {
   return (
     <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -30,6 +33,11 @@ export function TeamGrid({
             ) : (
               <span className="font-semibold text-ink">{p.name}</span>
             )}
+            {needs !== undefined && p.members.length < needs && (
+              <span className="ml-auto shrink-0 rounded-full bg-accent-tint px-2 py-0.5 text-[11px] font-semibold text-accent-tint-ink">
+                Needs {needs - p.members.length} more
+              </span>
+            )}
           </div>
           <ul className="mt-3 flex flex-wrap gap-1.5">
             {p.members.map((m, i) => (
@@ -41,6 +49,12 @@ export function TeamGrid({
                 {starters !== undefined && i >= starters && <span className="text-[10px] font-semibold uppercase tracking-wide text-subtle">sub</span>}
               </li>
             ))}
+            {needs !== undefined &&
+              Array.from({ length: Math.max(0, needs - p.members.length) }, (_, i) => (
+                <li key={`open-${i}`} className="rounded-full border border-dashed border-line-strong px-2.5 py-0.5 text-xs text-subtle">
+                  Open spot
+                </li>
+              ))}
           </ul>
         </li>
       ))}

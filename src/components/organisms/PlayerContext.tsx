@@ -2,14 +2,22 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { groupName } from "@/lib/groups";
-import { playerLink, savePlayer, savedPlayers, setSavedPlayers } from "@/lib/player-store";
+import { playerLink, savePlayer, savedPlayers, setSavedPlayers, teamLink } from "@/lib/player-store";
 import { useRouter } from "next/navigation";
 import { Button } from "../atoms/Button";
 import { Card } from "../atoms/Card";
 import { LocalTime } from "../molecules/LocalTime";
 import { CopyField } from "../molecules/CopyField";
 
-export type Me = { name: string; key: string; participantId: string | null; checkedIn: boolean };
+export type Me = {
+  name: string;
+  key: string;
+  participantId: string | null;
+  checkedIn: boolean;
+  /** Squads before the start: the team's invite code (team members), or a free agent on no team. */
+  invite?: string;
+  freeAgent?: boolean;
+};
 
 /** What "My matches" needs of each match (kept small: it's sent to the browser). */
 export type SlimMatch = {
@@ -130,7 +138,14 @@ export function PlayerProvider({
                   Not you? Forget on this device
                 </button>
               </div>
-              {!started && checkInOpen && (
+              {!started && p.invite && (
+                <div className="mt-3 rounded-2xl bg-surface-sunken px-4 py-3">
+                  <p className="text-sm font-medium text-ink">Team invite link</p>
+                  <p className="mb-2 mt-0.5 text-xs text-muted">Teammates open this to add their own name to your team.</p>
+                  <CopyField value={teamLink(tournamentId, p.invite)} label="Team invite link" />
+                </div>
+              )}
+              {!started && checkInOpen && !p.freeAgent && (
                 <div
                   className={`mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 ${
                     p.checkedIn ? "bg-success-soft" : "bg-accent-soft ring-1 ring-accent/30"
@@ -160,7 +175,9 @@ export function PlayerProvider({
                 <p className="mt-1 text-sm text-muted">
                   {started
                     ? "You're not in a team in the bracket."
-                    : "Once the tournament starts, your matches show up here and you can report your own results."}
+                    : p.freeAgent
+                      ? "You're a free agent. The organizer will put you on a team before the start, or a captain can send you their team link."
+                      : "Once the tournament starts, your matches show up here and you can report your own results."}
                 </p>
               )}
               <details className="group mt-3">

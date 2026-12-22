@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { currentUserId } from "@/lib/access";
 import { getDb } from "@/lib/db";
-import { hashKey, KEY_PATTERN } from "@/lib/player-key";
+import { hashKey, identify, KEY_PATTERN } from "@/lib/player-key";
 import { clientIp, isRateLimited, tooManyRequests } from "@/lib/rate-limit";
 
 const schema = z.union([
@@ -34,6 +34,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (!KEY_PATTERN.test(parsed.data.key)) return NextResponse.json({ error: "Unknown player" }, { status: 403 });
     const where = { tournamentId: id, playerKey: await hashKey(parsed.data.key) };
     count = (pool ? await db.player.updateMany({ where, data: { checkedIn } }) : await db.participant.updateMany({ where, data: { checkedIn } })).count;
+    if (count === 0 && t.teamSize > 1 && !pool) {
+      // Squads: a teammate (not the captain) checks in for their team.
+      const who = await identify(db, id, parsed.data.key);
+      if (who && !who.participantId) return NextResponse.json({ error: "You're not on a team yet, so there's nothing to check in." }, { status: 409 });
+      if (who?.participantId) count = (await db.participant.updateMany({ where: { id: who.participantId, tournamentId: id }, data: { checkedIn } })).count;
+    }
     if (count === 0) return NextResponse.json({ error: "Unknown player" }, { status: 403 });
   } else {
     const userId = await currentUserId();

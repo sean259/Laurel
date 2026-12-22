@@ -1,6 +1,8 @@
 /**
  * Squad tournaments: whole teams sign up together. In the organizer's list each squad is one line,
  * "Team name: Player, Player, …". A roster has the team size, plus up to MAX_SUBS substitutes.
+ * Teams may sign up short-handed (teammates join from the team's invite link, or the organizer
+ * adds free agents), but every team needs a full roster before the tournament starts.
  */
 export const MAX_SUBS = 2;
 const NAME_MAX = 60;
@@ -26,7 +28,7 @@ export function parseSquadLine(line: string): Squad {
 export function squadError(s: Squad, teamSize: number): string | null {
   if (!s.name) return "Every squad needs a team name";
   if (s.name.length > NAME_MAX) return `Team names can be up to ${NAME_MAX} characters`;
-  if (s.members.length < teamSize) return `${s.name}: add ${teamSize} players (has ${s.members.length})`;
+  if (s.members.length === 0) return `${s.name}: add at least one player`;
   if (s.members.length > teamSize + MAX_SUBS) return `${s.name}: at most ${teamSize + MAX_SUBS} players (${MAX_SUBS} subs)`;
   if (s.members.some((m) => m.length > NAME_MAX)) return `${s.name}: player names can be up to ${NAME_MAX} characters`;
   const lower = s.members.map((m) => m.toLowerCase());
@@ -42,5 +44,41 @@ export function squadsError(squads: Squad[], teamSize: number): string | null {
   }
   const names = squads.map((s) => s.name.toLowerCase());
   const dup = names.find((n, i) => names.indexOf(n) !== i);
-  return dup ? `Two squads are called “${squads[names.indexOf(dup)].name}”` : null;
+  if (dup) return `Two squads are called “${squads[names.indexOf(dup)].name}”`;
+  const seen = new Map<string, string>();
+  for (const s of squads) {
+    for (const m of s.members) {
+      const other = seen.get(m.toLowerCase());
+      if (other) return `${m} is on two teams (${other} and ${s.name})`;
+      seen.set(m.toLowerCase(), s.name);
+    }
+  }
+  return null;
+}
+
+/** Teams that still need players before the start, with how many they have. */
+export function shortTeams(teams: Squad[], teamSize: number): { name: string; have: number }[] {
+  return teams.filter((t) => t.members.length < teamSize).map((t) => ({ name: t.name, have: t.members.length }));
+}
+
+/** Free agents: people who signed up on their own and aren't on any team's roster. */
+export function freeAgents<P extends { name: string }>(players: P[], teams: Squad[]): P[] {
+  const onTeam = new Set(teams.flatMap((t) => t.members.map((m) => m.toLowerCase())));
+  return players.filter((p) => !onTeam.has(p.name.toLowerCase()));
+}
+
+/**
+ * New teams from free agents, in sign-up order: as many full teams as there are players for,
+ * named "Free Agents 1", "Free Agents 2", … (skipping names already taken). The rest stay free agents.
+ */
+export function teamsFromAgents(agents: string[], teamSize: number, takenNames: string[]): { teams: Squad[]; left: string[] } {
+  const taken = new Set(takenNames.map((n) => n.toLowerCase()));
+  const teams: Squad[] = [];
+  let n = 1;
+  for (let i = 0; i + teamSize <= agents.length; i += teamSize) {
+    while (taken.has(`free agents ${n}`)) n++;
+    teams.push({ name: `Free Agents ${n}`, members: agents.slice(i, i + teamSize) });
+    taken.add(`free agents ${n}`);
+  }
+  return { teams, left: agents.slice(teams.length * teamSize) };
 }

@@ -21,6 +21,23 @@ export async function newPlayerKey(): Promise<{ key: string; hash: string }> {
 
 export const KEY_PATTERN = /^[A-Za-z0-9_-]{32}$/;
 
+/** A team's invite code (9 random bytes, URL-safe): shareable, but not guessable. */
+export function newInviteCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(9));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_");
+}
+
+export const INVITE_PATTERN = /^[A-Za-z0-9_-]{12}$/;
+
+/** A team's invite code, made the first time it's needed (teams the organizer typed in start without one). */
+export async function ensureInviteCode(db: PrismaClient, participantId: string): Promise<string> {
+  const p = await db.participant.findUniqueOrThrow({ where: { id: participantId }, select: { inviteCode: true } });
+  if (p.inviteCode) return p.inviteCode;
+  const inviteCode = newInviteCode();
+  await db.participant.update({ where: { id: participantId }, data: { inviteCode } });
+  return inviteCode;
+}
+
 export type Identity = { name: string; participantId: string | null; checkedIn: boolean };
 
 /**

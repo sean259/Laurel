@@ -95,11 +95,17 @@ export const updateTournamentSchema = z.object({
 
 export const joinSchema = z.object({ name: playerName });
 
-/** A squad signing up: team name and its players (roster size is checked against the tournament). */
-export const joinSquadSchema = z.object({
-  team: playerName,
-  members: z.array(playerName).min(1).max(MAX_TEAM_SIZE + 2),
-});
+/**
+ * Squad tournaments take three kinds of sign-up: a team (name and the players known so far; roster
+ * size is checked against the tournament), a teammate joining from a team's invite link, or a
+ * free agent looking for a team.
+ */
+export const joinSquadSchema = z.union([
+  z.object({ team: playerName, members: z.array(playerName).min(1, "Add at least one player").max(MAX_TEAM_SIZE + 2) }),
+  // key: a free agent's own key, so they can move onto the team under the name they signed up with
+  z.object({ invite: z.string().max(20), name: playerName, key: z.string().max(64).optional() }),
+  z.object({ freeAgent: z.literal(true), name: playerName }),
+]);
 
 export const renameSchema = z.object({ name: playerName });
 

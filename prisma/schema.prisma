@@ -95,6 +95,8 @@ model Participant {
   // Solo: SHA-256 of the secret key given to the player at sign-up, so they can report their own scores
   playerKey    String?
   checkedIn    Boolean    @default(false)
+  // Squads: code in the team's invite link, so teammates can add themselves to the roster
+  inviteCode   String?    @unique
   tournamentId String
   tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
 
@@ -102,6 +104,9 @@ model Participant {
 }
 
 // A player in a team tournament's pool, before (and after) being mixed into teams.
+// Random teams: the pool of players to mix. Squads: people who signed up on their own, either
+// teammates who joined from a team's invite link (their name is in that team's members) or free
+// agents looking for a team (on no team's roster).
 model Player {
   id           String     @id @default(cuid())
   name         String

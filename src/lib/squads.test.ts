@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findGame, presetSummary } from "./games";
-import { parseSquadLine, squadLine, squadsError } from "./squads";
+import { freeAgents, parseSquadLine, shortTeams, squadLine, squadsError, teamsFromAgents } from "./squads";
 
 describe("squad lines", () => {
   it("round-trips", () => {
@@ -13,7 +13,10 @@ describe("squad lines", () => {
   it("checks roster size, subs, duplicates and team names", () => {
     const ok = { name: "A", members: ["1", "2"] };
     expect(squadsError([ok, { name: "B", members: ["3", "4", "5"] }], 2)).toBeNull();
-    expect(squadsError([{ name: "A", members: ["1"] }], 2)).toMatch(/add 2 players/);
+    // Short-handed is fine until the start (teammates can join from the invite link).
+    expect(squadsError([{ name: "A", members: ["1"] }], 2)).toBeNull();
+    expect(squadsError([{ name: "A", members: [] }], 2)).toMatch(/at least one/);
+    expect(squadsError([{ name: "A", members: ["Jo", "Al"] }, { name: "B", members: ["jo", "Cy"] }], 2)).toMatch(/jo is on two teams/);
     expect(squadsError([{ name: "A", members: ["1", "2", "3", "4", "5"] }], 2)).toMatch(/at most 4/);
     expect(squadsError([{ name: "A", members: ["Jo", "jo"] }], 2)).toMatch(/twice/);
     expect(squadsError([ok, { name: "a", members: ["3", "4"] }], 2)).toMatch(/Two squads/);
@@ -31,5 +34,26 @@ describe("game presets", () => {
   it("summarizes a preset", () => {
     expect(presetSummary(findGame("MLBB")!)).toBe("5v5 squads · Best of 3 · final Bo5");
     expect(presetSummary(findGame("Chess")!)).toBe("1v1 · Single game · final Bo3");
+  });
+});
+
+describe("free agents and short teams", () => {
+  const teams = [
+    { name: "Owls", members: ["Ana", "Ben", "Cy"] },
+    { name: "Jays", members: ["Dee", "Eli", "Fay", "Gus", "Hal"] },
+  ];
+  it("finds teams that still need players", () => {
+    expect(shortTeams(teams, 5)).toEqual([{ name: "Owls", have: 3 }]);
+  });
+  it("free agents are sign-ups on no roster", () => {
+    expect(freeAgents([{ name: "ana" }, { name: "Ivy" }, { name: "Jo" }], teams).map((p) => p.name)).toEqual(["Ivy", "Jo"]);
+  });
+  it("forms full teams from free agents and leaves the rest", () => {
+    const r = teamsFromAgents(["a", "b", "c", "d", "e", "f", "g"], 3, ["Free Agents 1"]);
+    expect(r.teams).toEqual([
+      { name: "Free Agents 2", members: ["a", "b", "c"] },
+      { name: "Free Agents 3", members: ["d", "e", "f"] },
+    ]);
+    expect(r.left).toEqual(["g"]);
   });
 });

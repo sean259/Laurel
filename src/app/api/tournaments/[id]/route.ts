@@ -127,12 +127,25 @@ export async function PATCH(req: Request, { params }: Ctx) {
       // Check-ins are kept the same way.
       const here = new Set([...tournament.players, ...tournament.participants].filter((p) => p.checkedIn).map((p) => p.name.toLowerCase()));
       const inOf = (name: string) => here.has(name.toLowerCase());
+      // Squads keep their team invite links (matched by team name).
+      const invites = new Map(tournament.participants.flatMap((p) => (p.inviteCode ? [[p.name.toLowerCase(), p.inviteCode] as const] : [])));
+      const teamKeys = new Map(tournament.participants.flatMap((p) => (p.playerKey ? [[p.name.toLowerCase(), p.playerKey] as const] : [])));
       await tx.participant.deleteMany({ where: { tournamentId: id } });
-      await tx.player.deleteMany({ where: { tournamentId: id } });
+      // Staying a squad tournament: people who signed up on their own (teammates from invite links,
+      // free agents) stay. Their name on a roster is what puts them on a team.
+      if (!(nowSquads && isSquads(tournament))) await tx.player.deleteMany({ where: { tournamentId: id } });
       if (nowSquads) {
         // The captain's key (on the team) is kept when the team name is unchanged.
         await tx.participant.createMany({
-          data: list.map(parseSquadLine).map((s, i) => ({ name: s.name, members: s.members, playerKey: keyOf(s.name), checkedIn: inOf(s.name), seed: i + 1, tournamentId: id })),
+          data: list.map(parseSquadLine).map((s, i) => ({
+            name: s.name,
+            members: s.members,
+            playerKey: teamKeys.get(s.name.toLowerCase()) ?? null,
+            inviteCode: invites.get(s.name.toLowerCase()) ?? null,
+            checkedIn: inOf(s.name),
+            seed: i + 1,
+            tournamentId: id,
+          })),
         });
       } else if (nowPool) {
         await tx.player.createMany({ data: list.map((p) => ({ name: p, playerKey: keyOf(p), checkedIn: inOf(p), tournamentId: id })) });
