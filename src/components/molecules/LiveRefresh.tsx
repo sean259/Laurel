@@ -10,7 +10,7 @@ const EVERY_MS = 10_000;
  * visible) it asks whether anything changed, and refreshes the page data if so. Form inputs and
  * other on-screen state are kept, since React only updates what changed.
  */
-export function LiveRefresh({ tournamentId, version }: { tournamentId: string; version: string }) {
+export function LiveRefresh({ tournamentId, version, every = EVERY_MS }: { tournamentId: string; version: string; /** Milliseconds between checks. */ every?: number }) {
   const router = useRouter();
   const known = useRef(version);
 
@@ -34,7 +34,7 @@ export function LiveRefresh({ tournamentId, version }: { tournamentId: string; v
         // Offline for a moment: try again next time.
       }
     }
-    const timer = setInterval(check, EVERY_MS);
+    const timer = setInterval(check, every);
     const onVisible = () => document.visibilityState === "visible" && check();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
@@ -42,7 +42,7 @@ export function LiveRefresh({ tournamentId, version }: { tournamentId: string; v
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [tournamentId, router]);
+  }, [tournamentId, router, every]);
 
   return null;
 }

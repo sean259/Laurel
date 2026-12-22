@@ -1,5 +1,6 @@
 import type { Participant, Player } from "@prisma/client";
 import { Avatar } from "../atoms/Avatar";
+import { PlayerName } from "../molecules/PlayerName";
 import { EditableName } from "../molecules/EditableName";
 import { missingRoles } from "@/lib/squads";
 
@@ -11,7 +12,10 @@ export function TeamGrid({
   starters,
   needs,
   roles = [],
+  profiles = false,
 }: {
+  /** Link players to their profiles. */
+  profiles?: boolean;
   teams: (Pick<Participant, "id" | "seed" | "name" | "members"> & { memberRoles?: string[] })[];
   showSeeds?: boolean;
   canRename?: boolean;
@@ -49,7 +53,7 @@ export function TeamGrid({
                 <span aria-hidden className="grid h-5 w-5 place-items-center rounded-full bg-surface text-[10px] font-semibold text-ink">
                   {m.trim().charAt(0).toUpperCase()}
                 </span>
-                {m}
+                <PlayerName name={m} link={profiles} />
                 {p.memberRoles?.[i] && <span className="font-normal text-subtle">· {p.memberRoles[i]}</span>}
                 {starters !== undefined && i >= starters && <span className="text-[10px] font-semibold uppercase tracking-wide text-subtle">sub</span>}
               </li>
@@ -73,7 +77,7 @@ export function TeamGrid({
 }
 
 /** Seeded solo entries in a numbered grid. */
-export function SeedList({ entries }: { entries: Pick<Participant, "id" | "seed" | "name">[] }) {
+export function SeedList({ entries, profiles = false }: { entries: Pick<Participant, "id" | "seed" | "name">[]; profiles?: boolean }) {
   return (
     <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {entries.map((p) => (
@@ -82,7 +86,7 @@ export function SeedList({ entries }: { entries: Pick<Participant, "id" | "seed"
             <span className="sr-only">Seed </span>
             {p.seed}
           </span>
-          <span className="truncate font-medium text-ink">{p.name}</span>
+          <PlayerName name={p.name} link={profiles} className="truncate font-medium text-ink" />
         </li>
       ))}
     </ol>
@@ -90,13 +94,13 @@ export function SeedList({ entries }: { entries: Pick<Participant, "id" | "seed"
 }
 
 /** Unsorted pool of players waiting to be mixed into teams. */
-export function PlayerPool({ players }: { players: (Pick<Player, "id" | "name"> & { role?: string | null })[] }) {
+export function PlayerPool({ players, profiles = false }: { players: (Pick<Player, "id" | "name"> & { role?: string | null })[]; profiles?: boolean }) {
   return (
     <ul className="flex flex-wrap gap-2">
       {players.map((p) => (
         <li key={p.id} className="flex items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3 text-sm text-ink">
           <Avatar label={p.name} />
-          {p.name}
+          <PlayerName name={p.name} link={profiles} />
           {p.role && <span className="text-muted">· {p.role}</span>}
         </li>
       ))}

@@ -48,6 +48,8 @@ import { Standings } from "@/components/organisms/Standings";
 import { TournamentHero } from "@/components/organisms/TournamentHero";
 import { OrganizerTabs, type OrganizerTab } from "@/components/organisms/OrganizerTabs";
 import { MvpBoard } from "@/components/organisms/MvpBoard";
+import { StreamOverlay } from "@/components/organisms/StreamOverlay";
+import { roundName } from "@/lib/round-name";
 import { finalsMvp, mvpLine, mvpTable } from "@/lib/mvp";
 
 export const dynamic = "force-dynamic";
@@ -306,8 +308,10 @@ export default async function TournamentPage({ params }: Props) {
   const fees = canManage && tournament.entryFee && (
     <EntryFees tournamentId={tournament.id} fee={tournament.entryFee} entries={feeEntries} unit={teams || !squads ? "player" : "team"} />
   );
+  // Player profiles count public tournaments (and the organizer's own), so names link there.
+  const profiles = tournament.visibility === "PUBLIC" || canManage;
   const rosters = teamGame ? Object.fromEntries(participants.map((p) => [p.id, p.members])) : undefined;
-  const mvps = teamGame && status !== "DRAFT" ? <MvpBoard rows={mvpTable(matches, participants)} finals={finalsMvp(matches)} /> : null;
+  const mvps = teamGame && status !== "DRAFT" ? <MvpBoard rows={mvpTable(matches, participants)} finals={finalsMvp(matches)} profiles={profiles} /> : null;
 
   const joinCard = !canManage && signupsOpen && (
     <Card tone="accent" className="flex flex-wrap items-center justify-between gap-4">
@@ -342,7 +346,7 @@ export default async function TournamentPage({ params }: Props) {
         <EmptyState compact title="No teams have signed up yet" body={canManage ? "Share the sign-up link or add squads in Edit." : undefined} />
       ) : (
         <Seeding tournamentId={tournament.id} canManage={canManage} entries={participants.map((p) => ({ id: p.id, name: p.name, detail: plural(p.members.length, "player") }))}>
-          <TeamGrid teams={participants} canRename={canManage} starters={teamSize} needs={teamSize} roles={tournament.roles} />
+          <TeamGrid profiles={profiles} teams={participants} canRename={canManage} starters={teamSize} needs={teamSize} roles={tournament.roles} />
         </Seeding>
       )}
       {agents.length > 0 && (
@@ -377,7 +381,7 @@ export default async function TournamentPage({ params }: Props) {
         />
         {mixed && (
           <Seeding tournamentId={tournament.id} canManage={canManage} entries={participants.map((p) => ({ id: p.id, name: p.name, detail: p.members.join(", ") }))}>
-            <TeamGrid teams={participants} canRename={canManage} />
+            <TeamGrid profiles={profiles} teams={participants} canRename={canManage} />
           </Seeding>
         )}
       </section>
@@ -386,7 +390,7 @@ export default async function TournamentPage({ params }: Props) {
         {players.length === 0 ? (
           <EmptyState compact title="No one has signed up yet" body={canManage ? "Share the sign-up link or add names in Edit." : undefined} />
         ) : (
-          <PlayerPool players={players} />
+          <PlayerPool profiles={profiles} players={players} />
         )}
       </section>
     </>
@@ -397,7 +401,7 @@ export default async function TournamentPage({ params }: Props) {
         <EmptyState compact title="No one has signed up yet" body={canManage ? "Share the sign-up link or add names in Edit." : undefined} />
       ) : (
         <Seeding tournamentId={tournament.id} canManage={canManage} entries={participants.map((p) => ({ id: p.id, name: p.name }))}>
-          <SeedList entries={participants} />
+          <SeedList profiles={profiles} entries={participants} />
         </Seeding>
       )}
     </section>
@@ -472,12 +476,12 @@ export default async function TournamentPage({ params }: Props) {
   const startedEntries = teamGame ? (
     <section>
       <SectionHeading title="Teams" count={participants.length} />
-      <TeamGrid teams={participants} showSeeds={false} canRename={canManage} starters={squads ? teamSize : undefined} />
+      <TeamGrid profiles={profiles} teams={participants} showSeeds={false} canRename={canManage} starters={squads ? teamSize : undefined} />
     </section>
   ) : (
     <section>
       <SectionHeading title="Players" count={participants.length} description="Numbers are seeds." />
-      <SeedList entries={participants} />
+      <SeedList profiles={profiles} entries={participants} />
     </section>
   );
 
@@ -495,6 +499,14 @@ export default async function TournamentPage({ params }: Props) {
         </div>
         {isOwner && editLink("Edit settings")}
       </Card>
+      <StreamOverlay
+        url={`${await siteOrigin()}/tournaments/${tournament.id}/overlay`}
+        hasStandings={hasStandings || groups}
+        isPrivate={tournament.visibility === "PRIVATE"}
+        matches={matches
+          .filter((m) => !m.bye && m.participant1Id && m.participant2Id)
+          .map((m) => ({ id: m.id, label: `${roundName(m, matches, format)}: ${names[m.participant1Id!]} vs ${names[m.participant2Id!]}${m.status === "COMPLETED" ? " (played)" : ""}` }))}
+      />
       {shareable && <PlayerLinks tournamentId={tournament.id} players={linkPlayers} />}
       {isOwner && <Helpers tournamentId={tournament.id} emails={tournament.helpers.map((h) => h.email)} />}
     </>
