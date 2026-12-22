@@ -11,6 +11,7 @@ import { finalsMvp } from "@/lib/mvp";
 import { overlayView, scoreboardMatch } from "@/lib/overlay";
 import { roundName } from "@/lib/round-name";
 import { matchBestOf } from "@/lib/series";
+import { tally } from "@/lib/series-games";
 import { tournamentVersion } from "@/lib/version";
 import { LaurelMark } from "@/components/atoms/LaurelMark";
 import { LiveRefresh } from "@/components/molecules/LiveRefresh";
@@ -126,6 +127,9 @@ export default async function OverlayPage({ params, searchParams }: Props) {
     } else {
       const bestOf = matchBestOf(t, m, t.matches);
       const done = m.status === "COMPLETED";
+      // A series played game by game shows its running score.
+      const [g1, g2] = tally(m.games);
+      const live = !done && m.games.length > 0;
       const side = (
         pid: string | null,
         score: number | null,
@@ -186,18 +190,23 @@ export default async function OverlayPage({ params, searchParams }: Props) {
               )}
             </div>
             <div className="flex items-stretch overflow-hidden rounded-[1.75rem] border border-white/10 bg-zinc-950/90 shadow-2xl backdrop-blur">
-              {side(m.participant1Id, m.score1, false)}
+              {side(m.participant1Id, done ? m.score1 : live ? g1 : null, false)}
               <div className="flex w-28 shrink-0 flex-col items-center justify-center border-x border-white/10 bg-white/5">
-                <span className="font-display text-3xl font-semibold text-zinc-400">
-                  {done ? "FT" : "VS"}
-                </span>
+                {live ? (
+                  <>
+                    <span className="text-xs font-bold uppercase tracking-widest text-accent">Game</span>
+                    <span className="font-display text-4xl font-semibold leading-none text-white">{m.games.length + 1}</span>
+                  </>
+                ) : (
+                  <span className="font-display text-3xl font-semibold text-zinc-400">{done ? "FT" : "VS"}</span>
+                )}
                 {done && m.mvp && (
                   <span className="mt-1 px-2 text-center text-xs font-semibold leading-tight text-amber-400">
                     ★ {m.mvp}
                   </span>
                 )}
               </div>
-              {side(m.participant2Id, m.score2, true)}
+              {side(m.participant2Id, done ? m.score2 : live ? g2 : null, true)}
             </div>
           </div>
         </div>

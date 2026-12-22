@@ -80,6 +80,8 @@ model Tournament {
   discordWebhook String?
   // Post every match result, not only sign-ups, start, announcements and final results
   discordResults Boolean @default(true)
+  // Also post each game of a best-of series as it's entered
+  discordGames   Boolean @default(false)
   announcement         String?
   announcementAt       DateTime?
   // Entry fee shown to players (free text, e.g. "₱200 per team"); organizers tick who has paid
@@ -176,6 +178,8 @@ model Match {
   reportedBy         String? // the reporting player's name
   reportedAt         DateTime?
   // Optional schedule set by the organizer: when, and where (court, table, lobby or room code)
+  // Best-of series played game by game: who won each game so far (1 = first entry, 2 = second)
+  games              Int[]          @default([])
   // Team games: the organizer's "player of the match" (a name from either roster)
   mvp                String?
   scheduledAt        DateTime?

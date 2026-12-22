@@ -107,3 +107,14 @@ export const finalMessage = (t: T & { resultsUrl: string; rows: { label: string;
     ],
   };
 };
+
+/** One game of a best-of series: "Game 2 · Hawks win · Owls 1 – 1 Hawks". */
+export const gameMessage = (t: T & { round: string; game: number; p1: string; p2: string; s1: number; s2: number; winner: 1 | 2 }): DiscordMessage => ({
+  embeds: [
+    {
+      description: `Game ${t.game} · **${esc(t.winner === 1 ? t.p1 : t.p2)}** win${"s"}\n${esc(t.p1)} ${t.s1} – ${t.s2} ${esc(t.p2)}`,
+      color: 0x52525b,
+      footer: { text: cut(`${t.name} · ${t.round}`, 200) },
+    },
+  ],
+});

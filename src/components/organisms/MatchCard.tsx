@@ -8,6 +8,7 @@ import { ErrorText } from "../atoms/Alert";
 import { useMe } from "./PlayerContext";
 import { ReportDecision } from "./ReportsToConfirm";
 import { seriesError, winsNeeded } from "@/lib/series";
+import { tally } from "@/lib/series-games";
 import { toLocalInput } from "@/lib/local-input";
 import { LocalTime } from "../molecules/LocalTime";
 
@@ -53,7 +54,13 @@ export function MatchCard({
   const canReport = ready && !canManage && me !== undefined;
   const myId = me?.participantId ?? null;
   const reported = ready && match.reportedScore1 !== null && match.reportedScore2 !== null;
-  const showForm = (ready && canManage) || editing || (canReport && reporting);
+  // Best-of series are entered game by game; the full final-score picker is one tap away.
+  const [fullForm, setFullForm] = useState(false);
+  const bothIn = !!match.participant1Id && !!match.participant2Id;
+  const gameByGame = ready && canManage && bestOf > 1 && bothIn && !editing && !fullForm;
+  const live = ready && bestOf > 1 && match.games.length > 0;
+  const [g1, g2] = tally(match.games);
+  const showForm = (ready && canManage && !gameByGame) || editing || (canReport && reporting);
   // Say what's wrong with a score (a tie, or not a finished best-of series) before the server has to.
   const problem = s1 !== "" && s2 !== "" ? seriesError(bestOf, Number(s1), Number(s2)) : null;
   const series = bestOf > 1;
@@ -222,7 +229,9 @@ export function MatchCard({
             </>
           )}
         </span>
-        <span className={`tabular-nums ${won ? "font-semibold text-accent-ink" : "text-subtle"}`}>{score ?? ""}</span>
+        <span className={`tabular-nums ${won ? "font-semibold text-accent-ink" : live ? "font-semibold text-ink" : "text-subtle"}`}>
+          {score ?? (live ? (pid === match.participant1Id ? g1 : g2) : "")}
+        </span>
       </div>
     );
   };
@@ -244,6 +253,12 @@ export function MatchCard({
   return (
     <div id={`match-${match.id}`} className={`w-full overflow-hidden rounded-xl border text-left ${frame} ${myId ? "bk-mine" : ""}`}>
       {scheduleStrip}
+      {live && (
+        <div className="flex items-center gap-1.5 border-b border-line bg-accent-soft px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-accent-ink">
+          <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
+          Live · Game {match.games.length + 1} · Bo{bestOf}
+        </div>
+      )}
       {editable && !editing ? (
         <button
           type="button"
@@ -301,6 +316,17 @@ export function MatchCard({
             Report result
           </Button>
         </div>
+      )}
+
+      {gameByGame && (
+        <GameStrip
+          matchId={match.id}
+          game={match.games.length + 1}
+          n1={n1}
+          n2={n2}
+          canTakeBack={match.games.length > 0}
+          onFullForm={() => setFullForm(true)}
+        />
       )}
 
       {showForm && (
@@ -479,6 +505,59 @@ function MvpStrip({ matchId, mvp, canManage, teams }: { matchId: string; mvp: st
         <span className="truncate font-medium text-ink">{mvp}</span>
       )}
       {error && <span className="text-danger">Not saved</span>}
+    </div>
+  );
+}
+
+/** Organizers, best-of series: tap who won each game; the deciding game saves the match. */
+function GameStrip({ matchId, game, n1, n2, canTakeBack, onFullForm }: { matchId: string; game: number; n1: string; n2: string; canTakeBack: boolean; onFullForm: () => void }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function send(method: "POST" | "DELETE", winner?: 1 | 2) {
+    setBusy(true);
+    setError(null);
+    const res = await fetch(`/api/matches/${matchId}/games`, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: winner ? JSON.stringify({ winner }) : undefined,
+    }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok) setError((res && (await res.json().catch(() => ({}))).error) || "Couldn't save. Check your connection.");
+    router.refresh();
+  }
+
+  return (
+    <div className="space-y-2 border-t border-line bg-canvas px-2.5 py-2.5">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-subtle">Game {game} · who won it?</p>
+      <div className="grid grid-cols-2 gap-1.5">
+        {([1, 2] as const).map((side) => (
+          <button
+            key={side}
+            type="button"
+            disabled={busy}
+            onClick={() => send("POST", side)}
+            aria-label={`${side === 1 ? n1 : n2} won game ${game}`}
+            className="truncate rounded-lg border border-line bg-surface px-2 py-2 text-sm font-semibold text-ink transition-colors hover:border-accent hover:bg-accent-soft disabled:opacity-50"
+          >
+            {side === 1 ? n1 : n2}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
+        {canTakeBack ? (
+          <button type="button" disabled={busy} onClick={() => send("DELETE")} className="rounded font-medium text-muted hover:text-ink">
+            ↶ Take back game {game - 1}
+          </button>
+        ) : (
+          <span className="text-subtle">The series ends by itself when someone wins it.</span>
+        )}
+        <button type="button" onClick={onFullForm} className="rounded font-medium text-accent-ink hover:underline">
+          Enter the final score
+        </button>
+      </div>
+      {error && <ErrorText>{error}</ErrorText>}
     </div>
   );
 }

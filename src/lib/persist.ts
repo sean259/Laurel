@@ -17,11 +17,14 @@ async function loadForMatch(tx: Tx, matchId: string) {
 }
 
 /** Save an engine change set: deletes first (frees unique slots), then updates, then creates. */
-async function saveChanges(tx: Tx, tournamentId: string, changes: ChangeSet) {
+async function saveChanges(tx: Tx, tournamentId: string, changes: ChangeSet, before: { id: string; participant1Id: string | null; participant2Id: string | null }[]) {
   if (changes.deletedIds.length > 0) {
     await tx.match.deleteMany({ where: { id: { in: changes.deletedIds }, tournamentId } });
   }
   for (const m of changes.updated) {
+    const old = before.find((x) => x.id === m.id);
+    // Game-by-game scores belong to one pairing; a different line-up starts the series over.
+    const newPairing = old && (old.participant1Id !== m.participant1Id || old.participant2Id !== m.participant2Id);
     await tx.match.update({
       where: { id: m.id },
       data: {
@@ -37,6 +40,7 @@ async function saveChanges(tx: Tx, tournamentId: string, changes: ChangeSet) {
         reportedScore2: null,
         reportedBy: null,
         reportedAt: null,
+        ...(newPairing && { games: [] }),
       },
     });
   }
@@ -65,7 +69,7 @@ export async function runMatchChange<T extends ChangeSet>(
         const tournament = await loadForMatch(tx, matchId);
         if (tournament.status === "DRAFT") throw new EngineError("Tournament hasn't started");
         const changes = compute(tournament);
-        await saveChanges(tx, tournament.id, changes);
+        await saveChanges(tx, tournament.id, changes, tournament.matches);
         return changes;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },

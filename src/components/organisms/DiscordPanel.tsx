@@ -12,7 +12,7 @@ import { Input } from "../atoms/Input";
  * match results (optional) and the final placements there. The webhook link stays on the server;
  * this only knows whether one is set.
  */
-export function DiscordPanel({ tournamentId, connected, results }: { tournamentId: string; connected: boolean; results: boolean }) {
+export function DiscordPanel({ tournamentId, connected, results, games, series }: { tournamentId: string; connected: boolean; results: boolean; games: boolean; /** Has best-of series (so games can be posted). */ series: boolean }) {
   const router = useRouter();
   const [url, setUrl] = useState("");
   const [editing, setEditing] = useState(!connected);
@@ -100,6 +100,21 @@ export function DiscordPanel({ tournamentId, connected, results }: { tournamentI
               <span className="block text-muted">Off: only sign-ups, the start, announcements and the final placements.</span>
             </span>
           </label>
+          {series && (
+            <label className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={games}
+                disabled={busy !== null}
+                onChange={(e) => call("PUT", { games: e.target.checked })}
+                className="mt-0.5 h-4 w-4 accent-[var(--c-accent)]"
+              />
+              <span>
+                <span className="font-medium text-ink">Post each game of a series</span>
+                <span className="block text-muted">“Game 2 · Hawks win · Owls 1 – 1 Hawks”, as you enter games one by one.</span>
+              </span>
+            </label>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" size="sm" disabled={busy !== null} onClick={() => call("POST", undefined, "Test message sent.")}>
               {busy === "POST" ? "Sending…" : "Send a test message"}

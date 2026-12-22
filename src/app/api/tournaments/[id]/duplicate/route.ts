@@ -55,6 +55,7 @@ export async function POST(req: Request, { params }: Ctx) {
       // Same community, same channel.
       discordWebhook: t.discordWebhook,
       discordResults: t.discordResults,
+      discordGames: t.discordGames,
       visibility: t.visibility,
       maxEntries: t.maxEntries,
       // Sign-ups start closed so the organizer can adjust things first (the old close time has passed anyway).

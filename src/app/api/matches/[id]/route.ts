@@ -3,6 +3,7 @@ import { denyUnlessOrganizer } from "@/lib/access";
 import { runMatchChange } from "@/lib/persist";
 import { getDb } from "@/lib/db";
 import { notifyResult, resultContext } from "@/lib/discord-events";
+import { gamesMatch } from "@/lib/series-games";
 import { EngineError } from "@/lib/engine";
 import { submitScore } from "@/lib/report";
 import { matchBestOf, seriesError } from "@/lib/series";
@@ -36,6 +37,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     });
   });
   // Post the result (and the final placements, if that was the last match) to Discord.
-  if (res.ok && before) await notifyResult(db, id, before);
+  if (res.ok) {
+    // Games entered one by one that don't add up to the score typed in are out of date.
+    const m = await db.match.findUnique({ where: { id }, select: { games: true, score1: true, score2: true } });
+    if (m && m.games.length > 0 && !gamesMatch(m.games, m.score1, m.score2)) await db.match.update({ where: { id }, data: { games: [] } });
+    if (before) await notifyResult(db, id, before);
+  }
   return res;
 }

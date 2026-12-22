@@ -509,7 +509,13 @@ export default async function TournamentPage({ params }: Props) {
           .map((m) => ({ id: m.id, label: `${roundName(m, matches, format)}: ${names[m.participant1Id!]} vs ${names[m.participant2Id!]}${m.status === "COMPLETED" ? " (played)" : ""}` }))}
       />
       {shareable && <PlayerLinks tournamentId={tournament.id} players={linkPlayers} />}
-      {isOwner && <DiscordPanel tournamentId={tournament.id} connected={tournament.discordWebhook !== null} results={tournament.discordResults} />}
+      {isOwner && <DiscordPanel
+          tournamentId={tournament.id}
+          connected={tournament.discordWebhook !== null}
+          results={tournament.discordResults}
+          games={tournament.discordGames}
+          series={bestOf > 1 || (finalsBestOf ?? 1) > 1}
+        />}
       {isOwner && <Helpers tournamentId={tournament.id} emails={tournament.helpers.map((h) => h.email)} />}
     </>
   );

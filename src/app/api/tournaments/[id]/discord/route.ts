@@ -11,6 +11,7 @@ type Ctx = { params: Promise<{ id: string }> };
 const schema = z.object({
   url: z.string().trim().regex(DISCORD_WEBHOOK, "That isn't a Discord webhook link. Copy it from Server settings → Integrations → Webhooks.").optional(),
   results: z.boolean().optional(),
+  games: z.boolean().optional(),
 });
 
 /**
@@ -24,7 +25,7 @@ export async function PUT(req: Request, { params }: Ctx) {
   if (denied) return denied;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
-  const { url, results } = parsed.data;
+  const { url, results, games } = parsed.data;
   const db = getDb();
   const t = await db.tournament.findUniqueOrThrow({ where: { id }, select: { name: true, discordWebhook: true } });
   if (url && url !== t.discordWebhook) {
@@ -32,7 +33,7 @@ export async function PUT(req: Request, { params }: Ctx) {
     const ok = await postToDiscord(url, connectedMessage({ name: t.name, url: `${await siteOrigin()}/tournaments/${id}` }));
     if (!ok) return NextResponse.json({ error: "Discord didn't accept that link. Check it's the full webhook link and the webhook wasn't deleted." }, { status: 400 });
   }
-  await db.tournament.update({ where: { id }, data: { ...(url && { discordWebhook: url }), ...(results !== undefined && { discordResults: results }) } });
+  await db.tournament.update({ where: { id }, data: { ...(url && { discordWebhook: url }), ...(results !== undefined && { discordResults: results }), ...(games !== undefined && { discordGames: games }) } });
   return NextResponse.json({ ok: true });
 }
 
