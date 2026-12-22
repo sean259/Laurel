@@ -16,6 +16,9 @@ export const PRIVATE_SIGNUPS_ERROR = "Private tournaments can't take sign-ups. M
 
 // Sign-up limits. null clears a limit. The close time is an ISO date-time (the browser converts local time).
 const maxEntries = z.number().int().min(2, "Allow at least 2 spots").max(MAX_ENTRIES, `At most ${MAX_ENTRIES} spots`).nullable();
+// Match length (see series.ts). finalsBestOf null = the final is as long as every other match.
+const bestOf = z.union([z.literal(1), z.literal(3), z.literal(5), z.literal(7)], { message: "Pick 1, 3, 5 or 7 games" });
+const finalsBestOf = bestOf.nullable();
 const registrationClosesAt = z.string().datetime({ offset: true, message: "Enter a valid date and time" }).nullable();
 
 export const createTournamentSchema = z
@@ -24,6 +27,8 @@ export const createTournamentSchema = z
     game: z.string().trim().max(100).optional(),
     format,
     teamSize: teamSize.default(1),
+    bestOf: bestOf.default(1),
+    finalsBestOf: finalsBestOf.default(null),
     registrationOpen: z.boolean().default(false),
     visibility: visibility.default("PUBLIC"),
     // Solo: the bracket entries in seed order. Teams: the pool of players to mix.
@@ -43,6 +48,8 @@ export const updateTournamentSchema = z.object({
   game: z.string().trim().max(100).nullable().optional(), // "" or null clears it
   format: format.optional(),
   teamSize: teamSize.optional(),
+  bestOf: bestOf.optional(),
+  finalsBestOf: finalsBestOf.optional(),
   registrationOpen: z.boolean().optional(),
   visibility: visibility.optional(),
   maxEntries: maxEntries.optional(),

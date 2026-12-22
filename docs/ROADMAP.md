@@ -138,15 +138,16 @@ Browser ──fetch──▶ /api/... route ──Zod validate──▶ Prisma t
 - [x] Double elimination (winners and losers brackets, grand final with bracket reset)
 - [x] Swiss (pairing by record, avoid rematches, Buchholz tiebreak)
 - [ ] Group stage → playoffs (round-robin groups feed a single-elim bracket)
-- [ ] Best-of-N matches (Bo3/Bo5, per-game scores)
+- [x] Best-of-N matches (Bo1/3/5/7 as games won, optional longer final)
 - [ ] Third-place match option
 - [ ] Bracket rendering with SVG connector lines
 
 ### Phase 4 — Live & social (1–2 weeks)
-- [ ] Realtime bracket updates (Pusher/Ably) on score report
+- [x] Live bracket updates: pages poll a change fingerprint every 10 s and refresh only when it changes (`/api/tournaments/[id]/version`)
 - [x] Link previews for Discord/Twitter: tournament name and details, one fixed Laurel picture (`public/og.png`)
 - [ ] Per-tournament preview pictures (drawing them per request exceeds the free plan's 10 ms CPU limit; needs Workers Paid or pre-rendering)
 - [ ] Embeddable bracket widget (`<iframe>`)
+- [x] "My matches" for players (next match, results, highlighted in the bracket); organizer-made personal links
 - [x] Players report their own scores, organizer confirms (player key from sign-up, kept in the browser and a personal link; no auto-confirm)
 - [ ] Notifications: email (Resend) or Discord webhook when your match is ready
 - [ ] Match scheduling and check-in
@@ -159,7 +160,8 @@ Browser ──fetch──▶ /api/... route ──Zod validate──▶ Prisma t
 - [x] Search public tournaments by name or game, filter by status
 - [x] Dark mode (follows the device, or pick System / Light / Dark)
 - [x] Seasonal themes, one per month (on by default, footer switch; preview with `?season=christmas`)
-- [ ] Mobile-first bracket view, full accessibility pass
+- [x] Mobile bracket view: one round at a time, round tabs and swipe
+- [ ] Full accessibility pass
 - [ ] Analytics (Vercel Analytics / PostHog)
 - [ ] Optional: entry fees and prize pools via Stripe (needs legal review)
 

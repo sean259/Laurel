@@ -18,7 +18,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const { name, game, format, teamSize, registrationOpen, visibility, maxEntries, registrationClosesAt, participants, previousParticipants } =
+  const { name, game, format, teamSize, bestOf, finalsBestOf, registrationOpen, visibility, maxEntries, registrationClosesAt, participants, previousParticipants } =
     parsed.data;
   const closesAt = registrationClosesAt ? new Date(registrationClosesAt) : registrationClosesAt; // Date, null (clear) or undefined
   if (closesAt && closesAt <= new Date()) {
@@ -74,6 +74,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
         ...(name !== undefined && { name }),
         ...(game !== undefined && { game: game || null }),
         ...(registrationOpen !== undefined && { registrationOpen }),
+        // Match length can change at any time; it applies to scores entered from then on.
+        ...(bestOf !== undefined && { bestOf }),
+        ...(finalsBestOf !== undefined && { finalsBestOf }),
         ...(visibility !== undefined && { visibility }),
         ...(maxEntries !== undefined && { maxEntries }),
         ...(closesAt !== undefined && { registrationClosesAt: closesAt }),

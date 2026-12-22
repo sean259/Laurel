@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Format } from "@/lib/engine";
 import { FORMATS, VISIBILITIES, type Visibility } from "@/lib/formats";
+import { BEST_OF_OPTIONS, bestOfLabel } from "@/lib/series";
 import { teamCount } from "@/lib/teams";
 import { MAX_ENTRIES, MAX_TEAM_SIZE, minPlayers } from "@/lib/validation";
 import { Alert } from "../atoms/Alert";
@@ -29,6 +30,8 @@ type Existing = {
   game: string | null;
   format: Format;
   teamSize: number;
+  bestOf: number;
+  finalsBestOf: number | null;
   registrationOpen: boolean;
   visibility: Visibility;
   started: boolean;
@@ -48,6 +51,8 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
   const [players, setPlayers] = useState(tournament?.participants.join("\n") ?? "");
   const [renames, setRenames] = useState(tournament?.participants ?? []);
   const [teamSize, setTeamSize] = useState(tournament?.teamSize ?? 1);
+  const [bestOf, setBestOf] = useState(tournament?.bestOf ?? 1);
+  const [finalsBestOf, setFinalsBestOf] = useState<number | null>(tournament?.finalsBestOf ?? null);
   const [registrationOpen, setRegistrationOpen] = useState(tournament?.registrationOpen ?? false);
   const [visibility, setVisibility] = useState<Visibility>(tournament?.visibility ?? "PUBLIC");
   const isPrivate = visibility === "PRIVATE";
@@ -80,6 +85,8 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
       name: form.get("name"),
       game: editing ? String(form.get("game") ?? "") : form.get("game") || undefined,
       ...(!locked && { format: form.get("format"), teamSize }),
+      bestOf,
+      finalsBestOf,
       registrationOpen: signups,
       visibility,
       // Only send the list when it was edited, along with the list it was edited from, so the
@@ -155,6 +162,27 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
               ))}
             </div>
           </fieldset>
+          <div className="mt-5 grid gap-5 sm:grid-cols-2">
+            <Field label="Match length" hint={bestOf > 1 ? "Scores are games won, e.g. 2–1." : "Enter any score, e.g. 21–17."}>
+              <Select value={bestOf} onChange={(e) => setBestOf(Number(e.target.value))}>
+                {BEST_OF_OPTIONS.map((n) => (
+                  <option key={n} value={n}>
+                    {bestOfLabel(n)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Final" hint="Single and double elimination only.">
+              <Select value={finalsBestOf ?? 0} onChange={(e) => setFinalsBestOf(Number(e.target.value) || null)}>
+                <option value={0}>Same as other matches</option>
+                {BEST_OF_OPTIONS.filter((n) => n > 1).map((n) => (
+                  <option key={n} value={n}>
+                    {bestOfLabel(n)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
         </Step>
 
         <Step n={3} title={teams ? "Players and teams" : "Players"}>

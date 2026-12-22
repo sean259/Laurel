@@ -18,7 +18,11 @@ import { RegistrationPanel } from "@/components/organisms/RegistrationPanel";
 import { LocalTime } from "@/components/molecules/LocalTime";
 import { signupState } from "@/lib/signups";
 import { OG_IMAGE } from "@/lib/site";
-import { PlayerProvider } from "@/components/organisms/PlayerContext";
+import { PlayerProvider, type SlimMatch } from "@/components/organisms/PlayerContext";
+import { PlayerLinks } from "@/components/organisms/PlayerLinks";
+import { LiveRefresh } from "@/components/molecules/LiveRefresh";
+import { bestOfLabel } from "@/lib/series";
+import { tournamentVersion } from "@/lib/version";
 import { PlayerPool, SeedList, TeamGrid } from "@/components/organisms/Roster";
 import { ReportsToConfirm, type PendingReport } from "@/components/organisms/ReportsToConfirm";
 import { SetupChecklist, type SetupStep } from "@/components/organisms/SetupChecklist";
@@ -122,10 +126,47 @@ export default async function TournamentPage({ params }: Props) {
       )
     : [];
 
+  // Finished tournaments don't change, so only the others poll for live updates.
+  const live = status !== "COMPLETED" ? await tournamentVersion(db, id) : null;
+  const shareable = tournament.visibility !== "PRIVATE";
+
+  // Organizer: who can report results (has a personal link). Names only; key hashes stay here.
+  const linkPlayers = canManage && shareable
+    ? await (async () => {
+        const where = { tournamentId: id, playerKey: { not: null } };
+        const withKey = teams
+          ? await db.player.findMany({ where, select: { name: true } })
+          : await db.participant.findMany({ where, select: { name: true } });
+        const has = new Set(withKey.map((p) => p.name));
+        return (teams ? players : participants).map((p) => ({ name: p.name, hasLink: has.has(p.name) }));
+      })()
+    : [];
+
+  const slimMatches: SlimMatch[] = matches.map((m) => ({
+    id: m.id,
+    bracket: m.bracket,
+    round: m.round,
+    p1: m.participant1Id,
+    p2: m.participant2Id,
+    s1: m.score1,
+    s2: m.score2,
+    winnerId: m.winnerId,
+    status: m.status,
+    bye: m.bye,
+  }));
+
+  const { bestOf, finalsBestOf } = tournament;
+  const finalsApply = format === "SINGLE_ELIMINATION" || format === "DOUBLE_ELIMINATION";
+  const matchLength =
+    bestOf > 1 || (finalsBestOf && finalsApply)
+      ? [bestOfLabel(bestOf) + (finalsBestOf && finalsApply && finalsBestOf !== bestOf ? ` · final Bo${finalsBestOf}` : "")]
+      : [];
+
   const facts = [
     formatLabel(format),
     tournament.game ?? "Any game",
     teams ? `${teamSize}v${teamSize}` : "Solo",
+    ...matchLength,
     plural(playerCount, "player") + (mixed ? ` · ${plural(participants.length, "team")}` : ""),
     ...(tournament.visibility === "PUBLIC" ? [] : [visibilityLabel(tournament.visibility)]),
   ];
@@ -193,7 +234,7 @@ export default async function TournamentPage({ params }: Props) {
       />
 
       {/* Players who signed up here are recognized (organizers enter scores directly). */}
-      <PlayerProvider tournamentId={tournament.id} started={status !== "DRAFT"} enabled={!canManage && tournament.visibility !== "PRIVATE"}>
+      <PlayerProvider tournamentId={tournament.id} started={status !== "DRAFT"} enabled={!canManage && shareable} matches={slimMatches} names={names}>
       {status === "DRAFT" ? (
         <>
           {canManage && (
@@ -290,7 +331,7 @@ export default async function TournamentPage({ params }: Props) {
             </section>
           )}
           <div>
-            <Bracket matches={matches} names={names} format={format} canManage={canManage} />
+            <Bracket matches={matches} names={names} format={format} series={{ bestOf, finalsBestOf }} canManage={canManage} />
             {canManage && played > 0 && (
               <p className="mt-3 text-sm text-subtle">Tip: click a finished match to correct or undo its result.</p>
             )}
@@ -303,7 +344,9 @@ export default async function TournamentPage({ params }: Props) {
           )}
         </>
       )}
+      {canManage && <PlayerLinks tournamentId={tournament.id} players={linkPlayers} />}
       </PlayerProvider>
+      {live && <LiveRefresh tournamentId={tournament.id} version={live.version} />}
     </div>
   );
 }

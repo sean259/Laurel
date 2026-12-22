@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { denyUnlessOwner } from "@/lib/access";
 import { runMatchChange } from "@/lib/persist";
+import { EngineError } from "@/lib/engine";
 import { submitScore } from "@/lib/report";
+import { matchBestOf, seriesError } from "@/lib/series";
 import { reportScoreSchema } from "@/lib/validation";
 
 // Report a score for a ready match, or correct the score of a finished one.
@@ -15,14 +17,17 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   const { score1, score2 } = parsed.data;
 
-  return runMatchChange(id, (t) =>
-    submitScore({
+  return runMatchChange(id, (t) => {
+    const match = t.matches.find((m) => m.id === id);
+    const problem = match && seriesError(matchBestOf(t, match, t.matches), score1, score2);
+    if (problem) throw new EngineError(problem);
+    return submitScore({
       format: t.format,
       participantIds: t.participants.map((p) => p.id),
       matches: t.matches,
       matchId: id,
       score1,
       score2,
-    }),
-  );
+    });
+  });
 }

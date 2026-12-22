@@ -4,6 +4,7 @@ import { denyUnlessOwner } from "@/lib/access";
 import { getDb } from "@/lib/db";
 import { identify } from "@/lib/player-key";
 import { clientIp, isRateLimited, tooManyRequests } from "@/lib/rate-limit";
+import { matchBestOf, seriesError } from "@/lib/series";
 import { reportScoreSchema } from "@/lib/validation";
 
 const schema = z.object({ key: z.string().max(64) }).and(reportScoreSchema);
@@ -24,13 +25,26 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const db = getDb();
   const match = await db.match.findUnique({
     where: { id },
-    select: { tournamentId: true, status: true, participant1Id: true, participant2Id: true, tournament: { select: { visibility: true } } },
+    select: {
+      tournamentId: true,
+      status: true,
+      bracket: true,
+      round: true,
+      participant1Id: true,
+      participant2Id: true,
+      tournament: {
+        select: { visibility: true, format: true, bestOf: true, finalsBestOf: true, matches: { select: { bracket: true, round: true } } },
+      },
+    },
   });
   if (!match || match.tournament.visibility === "PRIVATE") return NextResponse.json({ error: "Not found" }, { status: 404 });
   const who = await identify(db, match.tournamentId, key);
   const inMatch = who?.participantId && [match.participant1Id, match.participant2Id].includes(who.participantId);
   if (!who || !inMatch) return NextResponse.json({ error: "Only players in this match can report its result" }, { status: 403 });
   if (match.status !== "READY") return NextResponse.json({ error: "This match isn't waiting for a result" }, { status: 409 });
+
+  const problem = seriesError(matchBestOf(match.tournament, match, match.tournament.matches), score1, score2);
+  if (problem) return NextResponse.json({ error: problem }, { status: 400 });
 
   await db.match.update({
     where: { id },

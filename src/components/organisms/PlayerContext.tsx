@@ -7,6 +7,20 @@ import { CopyField } from "../molecules/CopyField";
 
 export type Me = { name: string; key: string; participantId: string | null };
 
+/** What "My matches" needs of each match (kept small: it's sent to the browser). */
+export type SlimMatch = {
+  id: string;
+  bracket: string;
+  round: number;
+  p1: string | null;
+  p2: string | null;
+  s1: number | null;
+  s2: number | null;
+  winnerId: string | null;
+  status: string;
+  bye: boolean;
+};
+
 const PlayersCtx = createContext<Me[]>([]);
 
 /** The players this browser can act for in the current tournament (from saved player keys). */
@@ -21,11 +35,15 @@ export function PlayerProvider({
   tournamentId,
   started,
   enabled,
+  matches,
+  names,
   children,
 }: {
   tournamentId: string;
   started: boolean;
   enabled: boolean;
+  matches: SlimMatch[];
+  names: Record<string, string>;
   children: ReactNode;
 }) {
   const [players, setPlayers] = useState<Me[]>([]);
@@ -78,19 +96,97 @@ export function PlayerProvider({
                   Not you? Forget on this device
                 </button>
               </div>
-              <p className="mb-2 mt-1 text-sm text-muted">
-                {started
-                  ? "When your match is ready, use “Report result” on it. The organizer confirms every result."
-                  : "Once the tournament starts, you can report your own match results here."}{" "}
-                Open your personal link to do it from another device.
-              </p>
-              {/* Only rendered after the effect has run, so window is available. */}
-              <CopyField value={playerLink(tournamentId, p.key)} label={`Personal link for ${p.name}`} />
+              {started && p.participantId ? (
+                <MyMatches participantId={p.participantId} matches={matches} names={names} />
+              ) : (
+                <p className="mt-1 text-sm text-muted">
+                  {started
+                    ? "You're not in a team in the bracket."
+                    : "Once the tournament starts, your matches show up here and you can report your own results."}
+                </p>
+              )}
+              <details className="group mt-3">
+                <summary className="cursor-pointer list-none text-xs font-medium text-muted hover:text-ink">
+                  <span className="group-open:hidden">Use on another device ▸</span>
+                  <span className="hidden group-open:inline">Your personal link ▾</span>
+                </summary>
+                <p className="mb-2 mt-2 text-xs text-muted">Open this link on any device to report from there. Keep it to yourself.</p>
+                {/* Only rendered after the effect has run, so window is available. */}
+                <CopyField value={playerLink(tournamentId, p.key)} label={`Personal link for ${p.name}`} />
+              </details>
             </div>
           ))}
         </Card>
       )}
       {children}
     </PlayersCtx.Provider>
+  );
+}
+
+const roundName = (m: SlimMatch) =>
+  m.bracket === "GRAND_FINAL" ? (m.round === 1 ? "Grand final" : "Bracket reset") : m.bracket === "LOSERS" ? `Losers round ${m.round}` : `Round ${m.round}`;
+
+/** A player's next match and their results so far, scores shown from their side. */
+function MyMatches({ participantId, matches, names }: { participantId: string; matches: SlimMatch[]; names: Record<string, string> }) {
+  const mine = matches.filter((m) => !m.bye && (m.p1 === participantId || m.p2 === participantId));
+  const next = mine.find((m) => m.status === "READY") ?? mine.find((m) => m.status === "PENDING");
+  const played = mine.filter((m) => m.status === "COMPLETED");
+  const wins = played.filter((m) => m.winnerId === participantId).length;
+  const opponent = (m: SlimMatch) => {
+    const id = m.p1 === participantId ? m.p2 : m.p1;
+    return id ? names[id] : null;
+  };
+  const go = (id: string) => {
+    // Re-trigger the bracket's round switch even if the hash is already this match.
+    window.location.hash = "";
+    window.location.hash = `match-${id}`;
+  };
+
+  return (
+    <div className="mt-2 space-y-3">
+      <div className="rounded-2xl bg-surface-sunken px-4 py-3">
+        {next ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-subtle">
+                {next.status === "READY" ? "Your match is ready" : "Up next"} · {roundName(next)}
+              </p>
+              <p className="mt-0.5 font-medium text-ink">
+                {opponent(next) ? <>vs {opponent(next)}</> : "Waiting to see who you play"}
+              </p>
+            </div>
+            {next.status === "READY" && (
+              <button type="button" onClick={() => go(next.id)} className="rounded-full bg-ink px-3.5 py-1.5 text-xs font-semibold text-on-ink hover:bg-ink-hover">
+                Go to your match
+              </button>
+            )}
+          </div>
+        ) : (
+          <p className="text-sm text-muted">{played.length ? "No more matches for you. Thanks for playing!" : "You have no matches in this bracket."}</p>
+        )}
+      </div>
+      {played.length > 0 && (
+        <div>
+          <p className="mb-1.5 text-xs font-medium text-muted">
+            Results · {wins}W {played.length - wins}L
+          </p>
+          <ul className="flex flex-wrap gap-1.5">
+            {played.map((m) => {
+              const won = m.winnerId === participantId;
+              const [me, them] = m.p1 === participantId ? [m.s1, m.s2] : [m.s2, m.s1];
+              return (
+                <li
+                  key={m.id}
+                  className={`rounded-full px-2.5 py-1 text-xs ${won ? "bg-success-tint text-success-tint-ink" : "bg-surface-sunken text-muted"}`}
+                >
+                  <span className="font-semibold">{won ? "W" : "L"}</span> vs {opponent(m)} <span className="tabular-nums">{me}–{them}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {next?.status === "READY" && <p className="text-xs text-muted">Played it? Use “Report result” on the match. The organizer confirms every result.</p>}
+    </div>
   );
 }

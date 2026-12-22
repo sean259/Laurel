@@ -58,6 +58,10 @@ model Tournament {
   maxEntries           Int?
   registrationClosesAt DateTime?
   visibility           Visibility       @default(PUBLIC)
+  // Match length: 1 = a single game, 3/5/7 = best-of series (scores are games won).
+  // finalsBestOf overrides it for the final (and double-elimination grand final); null = same.
+  bestOf               Int              @default(1)
+  finalsBestOf         Int?
   participants         Participant[]
   // Team tournaments only: the pool of players that gets mixed into teams
   players              Player[]

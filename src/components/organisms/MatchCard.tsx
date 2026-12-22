@@ -7,6 +7,7 @@ import { Button } from "../atoms/Button";
 import { ErrorText } from "../atoms/Alert";
 import { useMe } from "./PlayerContext";
 import { ReportDecision } from "./ReportsToConfirm";
+import { seriesError, winsNeeded } from "@/lib/series";
 
 const scoreInput =
   "h-9 w-14 rounded-lg border border-line-strong bg-surface px-2 text-center text-sm tabular-nums text-ink outline-none focus:border-accent-strong focus:ring-4 focus:ring-accent-strong/20";
@@ -15,10 +16,13 @@ export function MatchCard({
   match,
   names,
   canManage,
+  bestOf = 1,
 }: {
   match: Match;
   names: Record<string, string>;
   canManage: boolean;
+  /** Match length: 1 = single game, 3/5/7 = best-of series entered as games won. */
+  bestOf?: number;
 }) {
   const router = useRouter();
   const [s1, setS1] = useState("");
@@ -34,10 +38,12 @@ export function MatchCard({
   // A player of this match, recognized from a key saved in this browser, can send in the result.
   const me = useMe().find((p) => p.participantId !== null && (p.participantId === match.participant1Id || p.participantId === match.participant2Id));
   const canReport = ready && !canManage && me !== undefined;
+  const myId = me?.participantId ?? null;
   const reported = ready && match.reportedScore1 !== null && match.reportedScore2 !== null;
   const showForm = (ready && canManage) || editing || (canReport && reporting);
-  // Ties can't decide who advances; say so before the server has to.
-  const tie = s1 !== "" && s2 !== "" && Number(s1) === Number(s2);
+  // Say what's wrong with a score (a tie, or not a finished best-of series) before the server has to.
+  const problem = s1 !== "" && s2 !== "" ? seriesError(bestOf, Number(s1), Number(s2)) : null;
+  const maxScore = bestOf > 1 ? winsNeeded(bestOf) : undefined;
 
   function startEditing() {
     setS1(String(match.score1 ?? ""));
@@ -92,6 +98,11 @@ export function MatchCard({
           }`}
         >
           <span className="truncate">{pid ? names[pid] : match.bye ? "Bye" : "TBD"}</span>
+          {pid !== null && pid === myId && (
+            <span className="shrink-0 rounded-full bg-accent-tint px-1.5 py-px text-[10px] font-semibold uppercase tracking-wide text-accent-tint-ink">
+              You
+            </span>
+          )}
           {won && (
             <>
               <svg aria-hidden viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0 text-accent-ink" fill="currentColor">
@@ -121,7 +132,7 @@ export function MatchCard({
       : "border-line bg-surface shadow-sm";
 
   return (
-    <div className={`w-full overflow-hidden rounded-xl border text-left ${frame}`}>
+    <div id={`match-${match.id}`} className={`w-full overflow-hidden rounded-xl border text-left ${frame} ${myId ? "bk-mine" : ""}`}>
       {editable && !editing ? (
         <button
           type="button"
@@ -181,6 +192,7 @@ export function MatchCard({
               type="number"
               inputMode="numeric"
               min={0}
+              max={maxScore}
               required
               autoFocus={editing || reporting}
               aria-label={`Score for ${names[match.participant1Id!]}`}
@@ -195,15 +207,20 @@ export function MatchCard({
               type="number"
               inputMode="numeric"
               min={0}
+              max={maxScore}
               required
               aria-label={`Score for ${names[match.participant2Id!]}`}
               className={scoreInput}
             />
-            <Button type="submit" size="sm" disabled={busy || tie} className="ml-auto">
+            <Button type="submit" size="sm" disabled={busy || problem !== null} className="ml-auto">
               {busy ? (reporting ? "Sending…" : "Saving…") : reporting ? "Send" : "Save"}
             </Button>
           </div>
-          {tie && <p className="mt-1.5 text-xs text-muted">Scores can&apos;t be tied: one side has to win.</p>}
+          {problem ? (
+            <p className="mt-1.5 text-xs text-muted">{problem}</p>
+          ) : (
+            bestOf > 1 && <p className="mt-1.5 text-xs text-subtle">Games won · first to {winsNeeded(bestOf)}</p>
+          )}
           {reporting && (
             <div className="mt-2 flex items-center justify-between gap-2 text-xs">
               <span className="text-muted">The organizer confirms it before it counts.</span>

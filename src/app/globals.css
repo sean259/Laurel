@@ -248,6 +248,23 @@
   border-top: 1.5px solid var(--bk-line);
 }
 
+/* Phones show one round at a time (see Bracket.tsx), so there's nothing to connect. */
+@media (max-width: 639px) {
+  .bk .bk-cell::before,
+  .bk .bk-cell::after {
+    display: none !important;
+  }
+  .bk .bk-cell {
+    flex: none;
+    padding: 0.375rem 0;
+  }
+}
+
+/* Your own matches (recognized from a saved player key). */
+.bk-mine {
+  scroll-margin-top: 6rem;
+}
+
 /*
  * Seasonal themes. When on (the default), an inline script sets data-season on <html> from the
  * visitor's local month (see src/lib/theme-script.ts). Each season only picks a hue; the accent
