@@ -15,6 +15,12 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   return (
     <CenteredPanel title="Sign in to Laurel" description={<p>No password needed. We&apos;ll email you a code.</p>}>
       <SignInForm next={next} />
+      {/* Without scripts (blocked by an extension, say) the form can't send anything, so say so. */}
+      <noscript>
+        <p className="mt-4 rounded-xl bg-surface-sunken px-4 py-3 text-sm text-muted">
+          Signing in needs JavaScript. Turn it on for this site, or allow it in your blocker, then reload the page.
+        </p>
+      </noscript>
     </CenteredPanel>
   );
 }

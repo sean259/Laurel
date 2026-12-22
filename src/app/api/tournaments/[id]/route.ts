@@ -19,7 +19,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const { name, game, format, teamSize, teamMode, bestOf, finalsBestOf, registrationOpen, visibility, maxEntries, registrationClosesAt, participants, previousParticipants } =
+  const { name, game, format, teamSize, teamMode, bestOf, finalsBestOf, registrationOpen, checkInOpen, visibility, maxEntries, registrationClosesAt, participants, previousParticipants } =
     parsed.data;
   const closesAt = registrationClosesAt ? new Date(registrationClosesAt) : registrationClosesAt; // Date, null (clear) or undefined
   if (closesAt && closesAt <= new Date()) {
@@ -89,6 +89,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
         ...(name !== undefined && { name }),
         ...(game !== undefined && { game: game || null }),
         ...(registrationOpen !== undefined && { registrationOpen }),
+        ...(draft && checkInOpen !== undefined && { checkInOpen }),
         // Match length can change at any time; it applies to scores entered from then on.
         ...(bestOf !== undefined && { bestOf }),
         ...(finalsBestOf !== undefined && { finalsBestOf }),
@@ -119,18 +120,21 @@ export async function PATCH(req: Request, { params }: Ctx) {
         [...tournament.players, ...tournament.participants].flatMap((p) => (p.playerKey ? [[p.name.toLowerCase(), p.playerKey] as const] : [])),
       );
       const keyOf = (name: string) => keys.get(name.toLowerCase()) ?? null;
+      // Check-ins are kept the same way.
+      const here = new Set([...tournament.players, ...tournament.participants].filter((p) => p.checkedIn).map((p) => p.name.toLowerCase()));
+      const inOf = (name: string) => here.has(name.toLowerCase());
       await tx.participant.deleteMany({ where: { tournamentId: id } });
       await tx.player.deleteMany({ where: { tournamentId: id } });
       if (nowSquads) {
         // The captain's key (on the team) is kept when the team name is unchanged.
         await tx.participant.createMany({
-          data: list.map(parseSquadLine).map((s, i) => ({ name: s.name, members: s.members, playerKey: keyOf(s.name), seed: i + 1, tournamentId: id })),
+          data: list.map(parseSquadLine).map((s, i) => ({ name: s.name, members: s.members, playerKey: keyOf(s.name), checkedIn: inOf(s.name), seed: i + 1, tournamentId: id })),
         });
       } else if (nowPool) {
-        await tx.player.createMany({ data: list.map((p) => ({ name: p, playerKey: keyOf(p), tournamentId: id })) });
+        await tx.player.createMany({ data: list.map((p) => ({ name: p, playerKey: keyOf(p), checkedIn: inOf(p), tournamentId: id })) });
       } else {
         await tx.participant.createMany({
-          data: list.map((p, i) => ({ name: p, playerKey: keyOf(p), seed: i + 1, tournamentId: id })),
+          data: list.map((p, i) => ({ name: p, playerKey: keyOf(p), checkedIn: inOf(p), seed: i + 1, tournamentId: id })),
         });
       }
     } else if (participants) {

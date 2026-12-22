@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { toLocalInput } from "@/lib/local-input";
 import type { SignupState } from "@/lib/signups";
 import { MAX_ENTRIES } from "@/lib/validation";
 import { ErrorText } from "../atoms/Alert";
@@ -18,13 +19,6 @@ const PILL: Record<SignupState, { label: string; tone: string }> = {
   off: { label: "Closed", tone: "bg-surface-sunken text-muted" },
   started: { label: "Closed", tone: "bg-surface-sunken text-muted" },
 };
-
-/** "2026-12-20T18:00" in the browser's time zone, for a datetime-local input. */
-function toLocalInput(iso: string) {
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 /** Organizer-only: share the sign-up link, open or close it, and set a spot limit and closing time. */
 export function RegistrationPanel({

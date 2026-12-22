@@ -2,10 +2,13 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { playerLink, savePlayer, savedPlayers, setSavedPlayers } from "@/lib/player-store";
+import { useRouter } from "next/navigation";
+import { Button } from "../atoms/Button";
 import { Card } from "../atoms/Card";
+import { LocalTime } from "../molecules/LocalTime";
 import { CopyField } from "../molecules/CopyField";
 
-export type Me = { name: string; key: string; participantId: string | null };
+export type Me = { name: string; key: string; participantId: string | null; checkedIn: boolean };
 
 /** What "My matches" needs of each match (kept small: it's sent to the browser). */
 export type SlimMatch = {
@@ -19,6 +22,9 @@ export type SlimMatch = {
   winnerId: string | null;
   status: string;
   bye: boolean;
+  /** Scheduled time (ISO) and place, if the organizer set them. */
+  at: string | null;
+  place: string | null;
 };
 
 const PlayersCtx = createContext<Me[]>([]);
@@ -34,6 +40,7 @@ export const useMe = () => useContext(PlayersCtx);
 export function PlayerProvider({
   tournamentId,
   started,
+  checkInOpen = false,
   enabled,
   matches,
   names,
@@ -41,6 +48,8 @@ export function PlayerProvider({
 }: {
   tournamentId: string;
   started: boolean;
+  /** Check-in is open: show "I'm here" to recognized players before the start. */
+  checkInOpen?: boolean;
   enabled: boolean;
   matches: SlimMatch[];
   names: Record<string, string>;
@@ -79,6 +88,29 @@ export function PlayerProvider({
     };
   }, [tournamentId, enabled]);
 
+  const router = useRouter();
+  const [checking, setChecking] = useState<string | null>(null);
+  const [checkError, setCheckError] = useState<string | null>(null);
+
+  async function checkIn(p: Me, checkedIn: boolean) {
+    setChecking(p.key);
+    setCheckError(null);
+    try {
+      const res = await fetch(`/api/tournaments/${tournamentId}/check-in`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: p.key, checkedIn }),
+      });
+      if (!res.ok) return setCheckError((await res.json().catch(() => ({}))).error ?? "Couldn't check in. Try again.");
+      setPlayers((list) => list.map((x) => (x.key === p.key ? { ...x, checkedIn } : x)));
+      router.refresh();
+    } catch {
+      setCheckError("Couldn't reach the server. Check your connection and try again.");
+    } finally {
+      setChecking(null);
+    }
+  }
+
   function forget(key: string) {
     setSavedPlayers(tournamentId, savedPlayers(tournamentId).filter((p) => p.key !== key));
     setPlayers((list) => list.filter((p) => p.key !== key));
@@ -96,6 +128,30 @@ export function PlayerProvider({
                   Not you? Forget on this device
                 </button>
               </div>
+              {!started && checkInOpen && (
+                <div
+                  className={`mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 ${
+                    p.checkedIn ? "bg-success-soft" : "bg-accent-soft ring-1 ring-accent/30"
+                  }`}
+                >
+                  <div>
+                    <p className="font-medium text-ink">{p.checkedIn ? "✓ You’re checked in" : "Check-in is open"}</p>
+                    <p className="text-sm text-muted">
+                      {p.checkedIn ? "See you at the start. Can’t make it after all? Undo it." : "Let the organizer know you’re here and ready to play."}
+                    </p>
+                  </div>
+                  {p.checkedIn ? (
+                    <button type="button" disabled={checking !== null} onClick={() => checkIn(p, false)} className="rounded text-xs font-medium text-muted hover:text-ink">
+                      {checking === p.key ? "Saving…" : "Undo check-in"}
+                    </button>
+                  ) : (
+                    <Button size="sm" variant="accent" disabled={checking !== null} onClick={() => checkIn(p, true)}>
+                      {checking === p.key ? "Checking in…" : "I’m here"}
+                    </Button>
+                  )}
+                  {checkError && <p className="w-full text-sm text-danger">{checkError}</p>}
+                </div>
+              )}
               {started && p.participantId ? (
                 <MyMatches participantId={p.participantId} matches={matches} names={names} />
               ) : (
@@ -154,6 +210,13 @@ function MyMatches({ participantId, matches, names }: { participantId: string; m
               <p className="mt-0.5 font-medium text-ink">
                 {opponent(next) ? <>vs {opponent(next)}</> : "Waiting to see who you play"}
               </p>
+              {(next.at || next.place) && (
+                <p className="mt-0.5 text-sm text-muted">
+                  {next.at && <LocalTime iso={next.at} className="font-medium text-ink" />}
+                  {next.at && next.place && " · "}
+                  {next.place}
+                </p>
+              )}
             </div>
             {next.status === "READY" && (
               <button type="button" onClick={() => go(next.id)} className="rounded-full bg-ink px-3.5 py-1.5 text-xs font-semibold text-on-ink hover:bg-ink-hover">

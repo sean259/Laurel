@@ -21,7 +21,7 @@ export async function newPlayerKey(): Promise<{ key: string; hash: string }> {
 
 export const KEY_PATTERN = /^[A-Za-z0-9_-]{32}$/;
 
-export type Identity = { name: string; participantId: string | null };
+export type Identity = { name: string; participantId: string | null; checkedIn: boolean };
 
 /**
  * Who a key belongs to in a tournament: the player's name and the bracket entry they play for
@@ -31,12 +31,12 @@ export type Identity = { name: string; participantId: string | null };
 export async function identify(db: PrismaClient, tournamentId: string, key: string): Promise<Identity | null> {
   if (!KEY_PATTERN.test(key)) return null;
   const playerKey = await hashKey(key);
-  const solo = await db.participant.findFirst({ where: { tournamentId, playerKey }, select: { id: true, name: true } });
-  if (solo) return { name: solo.name, participantId: solo.id };
-  const player = await db.player.findFirst({ where: { tournamentId, playerKey }, select: { name: true } });
+  const solo = await db.participant.findFirst({ where: { tournamentId, playerKey }, select: { id: true, name: true, checkedIn: true } });
+  if (solo) return { name: solo.name, participantId: solo.id, checkedIn: solo.checkedIn };
+  const player = await db.player.findFirst({ where: { tournamentId, playerKey }, select: { name: true, checkedIn: true } });
   if (!player) return null;
   const teams = await db.participant.findMany({ where: { tournamentId }, select: { id: true, members: true } });
   const lower = player.name.toLowerCase();
   const team = teams.find((t) => t.members.some((m) => m.toLowerCase() === lower));
-  return { name: player.name, participantId: team?.id ?? null };
+  return { name: player.name, participantId: team?.id ?? null, checkedIn: player.checkedIn };
 }

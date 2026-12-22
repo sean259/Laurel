@@ -74,6 +74,7 @@ export const updateTournamentSchema = z.object({
   bestOf: bestOf.optional(),
   finalsBestOf: finalsBestOf.optional(),
   registrationOpen: z.boolean().optional(),
+  checkInOpen: z.boolean().optional(),
   visibility: visibility.optional(),
   maxEntries: maxEntries.optional(),
   registrationClosesAt: registrationClosesAt.optional(),

@@ -9,6 +9,26 @@ import { Input } from "../atoms/Input";
 import { Spinner } from "../atoms/Spinner";
 import { Field } from "../molecules/Field";
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const TIMEOUT_MS = 20_000;
+
+/**
+ * Runs a sign-in request and always settles: a thrown network error or a request that hangs
+ * becomes an { error } like the auth client's own, so the form never silently does nothing.
+ */
+async function attempt(run: () => Promise<{ error: { message?: string } | null }>, fallback: string) {
+  try {
+    const timeout = new Promise<{ error: { message: string } }>((resolve) =>
+      setTimeout(() => resolve({ error: { message: "This is taking too long. Check your connection and try again." } }), TIMEOUT_MS),
+    );
+    const { error } = await Promise.race([run(), timeout]);
+    return error ? error.message || fallback : null;
+  } catch (e) {
+    console.error("Sign-in request failed", e);
+    return navigator.onLine ? fallback : "You seem to be offline. Reconnect and try again.";
+  }
+}
+
 /** Two steps: enter your email, then the 6-digit code we send to it. New emails get an account automatically. */
 export function SignInForm({ next }: { next: string }) {
   const router = useRouter();
@@ -21,11 +41,17 @@ export function SignInForm({ next }: { next: string }) {
 
   async function sendCode(e?: React.FormEvent) {
     e?.preventDefault();
+    const address = email.trim();
+    // Checked here rather than by the browser, whose warning bubble is easy to miss.
+    if (!EMAIL.test(address)) return setError("Enter a valid email address, like you@example.com.");
     setBusy(true);
     setError(null);
-    const { error } = await authClient.emailOtp.sendVerificationOtp({ email: email.trim(), type: "sign-in" });
+    const problem = await attempt(
+      () => authClient.emailOtp.sendVerificationOtp({ email: address, type: "sign-in" }),
+      "Couldn't send the code. Try again in a minute.",
+    );
     setBusy(false);
-    if (error) return setError(error.message ?? "Couldn't send the code. Try again in a minute.");
+    if (problem) return setError(problem);
     setStep("code");
     setCode("");
     setNotice(`We sent a code to ${email.trim()}. It may take a minute, so check your spam folder too.`);
@@ -33,12 +59,13 @@ export function SignInForm({ next }: { next: string }) {
 
   async function verify(e: React.FormEvent) {
     e.preventDefault();
+    if (!/^\d{6}$/.test(code.trim())) return setError("Enter the 6-digit code from the email.");
     setBusy(true);
     setError(null);
-    const { error } = await authClient.signIn.emailOtp({ email: email.trim(), otp: code.trim() });
-    if (error) {
+    const problem = await attempt(() => authClient.signIn.emailOtp({ email: email.trim(), otp: code.trim() }), "That code didn't work.");
+    if (problem) {
       setBusy(false);
-      return setError(error.message ?? "That code didn't work.");
+      return setError(problem);
     }
     router.replace(next);
     router.refresh();
@@ -46,7 +73,7 @@ export function SignInForm({ next }: { next: string }) {
 
   if (step === "email") {
     return (
-      <form onSubmit={sendCode} className="space-y-4">
+      <form onSubmit={sendCode} noValidate className="space-y-4">
         <Field label="Email">
           <Input
             type="email"
@@ -54,7 +81,10 @@ export function SignInForm({ next }: { next: string }) {
             autoFocus
             autoComplete="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setError(null);
+            }}
             placeholder="you@example.com"
           />
         </Field>
@@ -68,7 +98,7 @@ export function SignInForm({ next }: { next: string }) {
   }
 
   return (
-    <form onSubmit={verify} className="space-y-4">
+    <form onSubmit={verify} noValidate className="space-y-4">
       {notice && <Alert tone="info">{notice}</Alert>}
       <Field label="6-digit code">
         <Input

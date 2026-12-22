@@ -138,6 +138,9 @@ Browser ──fetch──▶ /api/... route ──Zod validate──▶ Prisma t
 - [x] Double elimination (winners and losers brackets, grand final with bracket reset)
 - [x] Swiss (pairing by record, avoid rematches, Buchholz tiebreak)
 - [ ] Group stage → playoffs (round-robin groups feed a single-elim bracket)
+- [x] Check-in: entries confirm they're here from their personal link; organizer ticks people off and removes no-shows
+- [x] Match schedule: time and place (court, table, lobby code) per match, an "Up next" list, shown in My matches
+- [x] Sign-in form always gives feedback (email check, timeout, offline and no-JavaScript messages)
 - [x] Game presets: picking a common game fills in team size, team mode and match length (editable)
 - [x] Squad sign-up: whole teams register with a team name, roster and up to 2 subs; the captain reports results
 - [x] Best-of-N matches (Bo1/3/5/7 as games won, optional longer final)

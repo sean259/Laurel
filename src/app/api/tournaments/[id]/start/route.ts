@@ -29,7 +29,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   await db.$transaction([
     db.match.createMany({ data: planned.map((m) => ({ ...m, tournamentId: id })) }),
     // Sign-ups close once the bracket exists.
-    db.tournament.update({ where: { id }, data: { status: "IN_PROGRESS", registrationOpen: false } }),
+    db.tournament.update({ where: { id }, data: { status: "IN_PROGRESS", registrationOpen: false, checkInOpen: false } }),
   ]);
 
   return NextResponse.json({ ok: true });

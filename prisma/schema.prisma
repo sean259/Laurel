@@ -60,6 +60,8 @@ model Tournament {
   // Optional sign-up limits: most entries (players, for team tournaments) and when the link stops working
   maxEntries           Int?
   registrationClosesAt DateTime?
+  // Check-in before the start: entries confirm they're here; the organizer removes no-shows
+  checkInOpen          Boolean          @default(false)
   visibility           Visibility       @default(PUBLIC)
   // Match length: 1 = a single game, 3/5/7 = best-of series (scores are games won).
   // finalsBestOf overrides it for the final (and double-elimination grand final); null = same.
@@ -84,6 +86,7 @@ model Participant {
   members      String[]   @default([])
   // Solo: SHA-256 of the secret key given to the player at sign-up, so they can report their own scores
   playerKey    String?
+  checkedIn    Boolean    @default(false)
   tournamentId String
   tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
 
@@ -96,6 +99,7 @@ model Player {
   name         String
   // SHA-256 of the secret key given at sign-up (see Participant.playerKey)
   playerKey    String?
+  checkedIn    Boolean    @default(false)
   tournamentId String
   tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   createdAt    DateTime   @default(now())
@@ -128,6 +132,9 @@ model Match {
   reportedScore2     Int?
   reportedBy         String? // the reporting player's name
   reportedAt         DateTime?
+  // Optional schedule set by the organizer: when, and where (court, table, lobby or room code)
+  scheduledAt        DateTime?
+  location           String?
 
   @@unique([tournamentId, bracket, round, position])
   @@index([tournamentId])

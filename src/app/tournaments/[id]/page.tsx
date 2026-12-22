@@ -20,6 +20,8 @@ import { signupState } from "@/lib/signups";
 import { OG_IMAGE } from "@/lib/site";
 import { PlayerProvider, type SlimMatch } from "@/components/organisms/PlayerContext";
 import { PlayerLinks } from "@/components/organisms/PlayerLinks";
+import { CheckInPanel } from "@/components/organisms/CheckInPanel";
+import { UpNext } from "@/components/organisms/UpNext";
 import { LiveRefresh } from "@/components/molecules/LiveRefresh";
 import { bestOfLabel } from "@/lib/series";
 import { tournamentVersion } from "@/lib/version";
@@ -159,6 +161,8 @@ export default async function TournamentPage({ params }: Props) {
     winnerId: m.winnerId,
     status: m.status,
     bye: m.bye,
+    at: m.scheduledAt?.toISOString() ?? null,
+    place: m.location,
   }));
 
   const { bestOf, finalsBestOf } = tournament;
@@ -253,7 +257,7 @@ export default async function TournamentPage({ params }: Props) {
       />
 
       {/* Players who signed up here are recognized (organizers enter scores directly). */}
-      <PlayerProvider tournamentId={tournament.id} started={status !== "DRAFT"} enabled={!canManage && shareable} matches={slimMatches} names={names}>
+      <PlayerProvider tournamentId={tournament.id} started={status !== "DRAFT"} checkInOpen={tournament.checkInOpen} enabled={!canManage && shareable} matches={slimMatches} names={names}>
       {status === "DRAFT" ? (
         <>
           {canManage && (
@@ -268,6 +272,12 @@ export default async function TournamentPage({ params }: Props) {
                 closesAt={tournament.registrationClosesAt?.toISOString() ?? null}
                 teams={teams}
                 isPrivate={tournament.visibility === "PRIVATE"}
+              />
+              <CheckInPanel
+                tournamentId={tournament.id}
+                open={tournament.checkInOpen}
+                unit={teams ? "player" : teamGame ? "team" : "player"}
+                entries={(teams ? players : participants).map((p) => ({ name: p.name, checkedIn: p.checkedIn }))}
               />
             </div>
           )}
@@ -351,6 +361,7 @@ export default async function TournamentPage({ params }: Props) {
       ) : (
         <>
           <ReportsToConfirm reports={pendingReports} />
+          <UpNext matches={matches} names={names} />
           {hasStandings && (
             <section>
               <SectionHeading title="Standings" />

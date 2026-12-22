@@ -8,6 +8,8 @@ import { ErrorText } from "../atoms/Alert";
 import { useMe } from "./PlayerContext";
 import { ReportDecision } from "./ReportsToConfirm";
 import { seriesError, winsNeeded } from "@/lib/series";
+import { toLocalInput } from "@/lib/local-input";
+import { LocalTime } from "../molecules/LocalTime";
 
 const scoreInput =
   "h-9 w-14 rounded-lg border border-line-strong bg-surface px-2 text-center text-sm tabular-nums text-ink outline-none focus:border-accent-strong focus:ring-4 focus:ring-accent-strong/20";
@@ -31,6 +33,9 @@ export function MatchCard({
   const [reporting, setReporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
+  const [when, setWhen] = useState("");
+  const [where, setWhere] = useState("");
 
   const ready = match.status === "READY";
   const done = match.status === "COMPLETED";
@@ -87,6 +92,87 @@ export function MatchCard({
 
   const undo = () => send(`/api/matches/${match.id}/undo`, { method: "POST" });
 
+  const scheduled = match.scheduledAt !== null || match.location !== null;
+  const canSchedule = canManage && !match.bye && !done;
+
+  function openSchedule() {
+    setWhen(match.scheduledAt ? toLocalInput(new Date(match.scheduledAt).toISOString()) : "");
+    setWhere(match.location ?? "");
+    setError(null);
+    setScheduling(true);
+  }
+
+  async function saveSchedule(clear = false) {
+    // The input holds local time without a zone; Date reads it as local, toISOString adds the zone.
+    const body = clear ? { scheduledAt: null, location: null } : { scheduledAt: when ? new Date(when).toISOString() : null, location: where.trim() || null };
+    await send(`/api/matches/${match.id}/schedule`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    setScheduling(false);
+  }
+
+  const scheduleStrip = scheduling ? (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        saveSchedule();
+      }}
+      className="space-y-1.5 border-b border-line bg-canvas px-2.5 py-2"
+    >
+      <input
+        type="datetime-local"
+        value={when}
+        onChange={(e) => setWhen(e.target.value)}
+        aria-label="Match time"
+        className="h-8 w-full rounded-lg border border-line-strong bg-surface px-2 text-xs text-ink outline-none focus:border-accent-strong"
+      />
+      <input
+        value={where}
+        onChange={(e) => setWhere(e.target.value)}
+        maxLength={80}
+        placeholder="Place: Court 2, Table 4, lobby code…"
+        aria-label="Match place"
+        className="h-8 w-full rounded-lg border border-line-strong bg-surface px-2 text-xs text-ink outline-none focus:border-accent-strong"
+      />
+      <div className="flex items-center gap-2 text-xs">
+        {scheduled && (
+          <button type="button" onClick={() => saveSchedule(true)} disabled={busy} className="rounded font-medium text-danger hover:underline">
+            Clear
+          </button>
+        )}
+        <button type="button" onClick={() => setScheduling(false)} className="ml-auto rounded font-medium text-muted hover:text-ink">
+          Cancel
+        </button>
+        <Button type="submit" size="sm" disabled={busy || (!when && !where.trim())}>
+          {busy ? "Saving…" : "Save"}
+        </Button>
+      </div>
+    </form>
+  ) : scheduled ? (
+    <div className="flex items-center gap-1.5 border-b border-line bg-surface-sunken/60 px-3 py-1 text-[11px] text-muted">
+      <svg aria-hidden viewBox="0 0 16 16" className="h-3 w-3 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <circle cx="8" cy="8" r="6.2" />
+        <path d="M8 4.6V8l2.2 1.4" strokeLinecap="round" />
+      </svg>
+      <span className="min-w-0 truncate">
+        {match.scheduledAt && <LocalTime iso={new Date(match.scheduledAt).toISOString()} className="font-medium text-ink" />}
+        {match.scheduledAt && match.location && " · "}
+        {match.location}
+      </span>
+      {canSchedule && (
+        <button type="button" onClick={openSchedule} className="ml-auto shrink-0 rounded font-medium text-accent-ink hover:underline">
+          Edit
+        </button>
+      )}
+    </div>
+  ) : canSchedule ? (
+    <button
+      type="button"
+      onClick={openSchedule}
+      className="block w-full border-b border-dashed border-line px-3 py-1 text-left text-[11px] font-medium text-subtle transition-colors hover:bg-canvas hover:text-ink"
+    >
+      + Time &amp; place
+    </button>
+  ) : null;
+
   const row = (pid: string | null, score: number | null) => {
     const won = done && pid !== null && pid === match.winnerId;
     const lost = done && pid !== null && !won;
@@ -133,6 +219,7 @@ export function MatchCard({
 
   return (
     <div id={`match-${match.id}`} className={`w-full overflow-hidden rounded-xl border text-left ${frame} ${myId ? "bk-mine" : ""}`}>
+      {scheduleStrip}
       {editable && !editing ? (
         <button
           type="button"
