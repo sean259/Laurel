@@ -24,14 +24,20 @@ type Props = {
 };
 
 type Label = (index: number, total: number) => string;
+/** Something shown under the last round (the third-place match). */
+type Extra = { id: string; title: string; node: React.ReactNode };
+
+// A round's column: the full width on phones (one round at a time); on wider screens columns grow
+// to fill the box, between 14rem and 20rem each (more rounds than fit scroll sideways).
+const COLUMN = "w-full shrink-0 flex-col sm:flex sm:w-auto sm:min-w-56 sm:max-w-80 sm:flex-1";
 
 // Round names that get the accent treatment.
 const FINALS = ["Final", "Grand final", "Bracket reset"];
 
 export function Bracket({ matches, names, format, series = { bestOf: 1, finalsBestOf: null }, canManage = false, rosters }: Props) {
   const bestOfOf = (m: Match) => matchBestOf({ format, ...series }, m, matches);
-  const rounds = (ms: Match[], label: Label, connected = false) => (
-    <Rounds canManage={canManage} matches={ms} names={names} label={label} connected={connected} bestOfOf={bestOfOf} rosters={rosters} />
+  const rounds = (ms: Match[], label: Label, connected = false, extra?: Extra) => (
+    <Rounds canManage={canManage} matches={ms} names={names} label={label} connected={connected} bestOfOf={bestOfOf} rosters={rosters} extra={extra} />
   );
 
   if (format === "DOUBLE_ELIMINATION") {
@@ -49,14 +55,25 @@ export function Bracket({ matches, names, format, series = { bestOf: 1, finalsBe
   }
 
   const knockoutLabel: Label = (i, n) => (i === n ? "Final" : i === n - 1 ? "Semifinals" : i === n - 2 ? "Quarterfinals" : `Round ${i}`);
-  const third = matches.filter((m) => m.bracket === "THIRD_PLACE");
-  const thirdSection = third.length > 0 && <Section title="Third place">{rounds(third, () => "Third-place match")}</Section>;
+  // The third-place match sits under the final, inside the same bracket.
+  const third = matches.find((m) => m.bracket === "THIRD_PLACE");
+  const thirdExtra: Extra | undefined = third && {
+    id: third.id,
+    title: `Third place${bestOfOf(third) > 1 ? ` · Bo${bestOfOf(third)}` : ""}`,
+    node: <MatchCard match={third} names={names} canManage={canManage} bestOf={bestOfOf(third)} rosters={rosters} />,
+  };
 
   if (format === "SINGLE_ELIMINATION") {
     return (
       <div className="space-y-10">
-        <Section title="Bracket">{rounds(matches.filter((m) => m.bracket === "WINNERS"), knockoutLabel, true)}</Section>
-        {thirdSection}
+        <Section title="Bracket">
+          {rounds(
+            matches.filter((m) => m.bracket === "WINNERS"),
+            knockoutLabel,
+            true,
+            thirdExtra,
+          )}
+        </Section>
       </div>
     );
   }
@@ -66,15 +83,17 @@ export function Bracket({ matches, names, format, series = { bestOf: 1, finalsBe
     const groupIds = [...new Set(matches.filter((m) => m.bracket === "GROUP").map((m) => m.group ?? 0))].sort((a, b) => a - b);
     const groupSections = groupIds.map((g) => (
       <Section key={g} title={`${groupName(g)} matches`}>
-        {rounds(matches.filter((m) => m.bracket === "GROUP" && m.group === g), (i) => `Round ${i}`)}
+        {rounds(
+          matches.filter((m) => m.bracket === "GROUP" && m.group === g),
+          (i) => `Round ${i}`,
+        )}
       </Section>
     ));
     return (
       <div className="space-y-10">
         {playoffs.length > 0 ? (
           <>
-            <Section title="Playoffs">{rounds(playoffs, knockoutLabel, true)}</Section>
-            {thirdSection}
+            <Section title="Playoffs">{rounds(playoffs, knockoutLabel, true, thirdExtra)}</Section>
           </>
         ) : (
           <section>
@@ -118,7 +137,9 @@ function Rounds({
   canManage,
   bestOfOf,
   rosters,
+  extra,
 }: {
+  extra?: Extra;
   rosters?: Record<string, string[]>;
   matches: Match[];
   names: Record<string, string>;
@@ -140,19 +161,21 @@ function Rounds({
 
   // A link to #match-<id> (e.g. "Go to your match") switches to that match's round.
   const columnsRef = useRef(columns);
+  const extraId = extra?.id;
   useEffect(() => {
     columnsRef.current = columns;
   });
   useEffect(() => {
     const follow = () => {
       const id = window.location.hash.match(/^#match-(.+)$/)?.[1];
-      const i = id ? columnsRef.current.findIndex((ms) => ms.some((m) => m.id === id)) : -1;
+      // The extra (third-place match) shows with the last round.
+      const i = !id ? -1 : id === extraId ? columnsRef.current.length - 1 : columnsRef.current.findIndex((ms) => ms.some((m) => m.id === id));
       if (i >= 0) setSelected(i);
     };
     follow();
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);
-  }, []);
+  }, [extraId]);
 
   const title = (i: number) => {
     const bo = bestOfOf(columns[i][0]);
@@ -180,7 +203,7 @@ function Rounds({
         </div>
       )}
       <div
-        className="bk w-full sm:w-max sm:min-w-full"
+        className="bk w-full sm:w-max sm:min-w-full sm:justify-center"
         onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
         onTouchEnd={(e) => {
           if (touchX.current === null) return;
@@ -193,7 +216,7 @@ function Rounds({
         {columns.map((ms, i) => {
           const classes = connected ? `${i < columns.length - 1 ? "bk-has-next" : ""} ${i > 0 ? "bk-has-prev" : ""}` : "";
           return (
-            <div key={ms[0].round} className={`${i === shown ? "flex" : "hidden"} w-full shrink-0 flex-col sm:flex sm:w-56`}>
+            <div key={ms[0].round} className={`${i === shown ? "flex" : "hidden"} ${COLUMN}`}>
               <h3
                 className={`mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest ${
                   FINALS.includes(label(i + 1, columns.length)) ? "text-accent-ink" : "text-subtle"
@@ -218,6 +241,23 @@ function Rounds({
           );
         })}
       </div>
+      {extra && (
+        // Same columns as above, so the extra lines up under the last round.
+        <div
+          className={`bk mt-6 w-full border-t border-line pt-5 sm:w-max sm:min-w-full sm:justify-center ${shown === columns.length - 1 ? "" : "max-sm:hidden"}`}
+        >
+          {columns.map((ms, i) =>
+            i < columns.length - 1 ? (
+              <div key={ms[0].round} aria-hidden className={`hidden ${COLUMN}`} />
+            ) : (
+              <div key={ms[0].round} className={`flex ${COLUMN}`}>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-widest text-subtle">{extra.title}</h3>
+                {extra.node}
+              </div>
+            ),
+          )}
+        </div>
+      )}
       {columns.length > 1 && <p className="mt-3 text-center text-xs text-subtle sm:hidden">Swipe or tap a round to see the others.</p>}
     </>
   );

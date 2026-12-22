@@ -10,6 +10,7 @@ import { SectionHeading } from "@/components/molecules/SectionHeading";
 import { TournamentCard } from "@/components/organisms/TournamentCard";
 import { DeleteTournamentButton } from "@/components/molecules/DeleteTournamentButton";
 import { matchProgress } from "@/lib/progress";
+import { championNames } from "@/lib/champions";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +36,10 @@ export default async function DashboardPage() {
       ? getDb().tournament.findMany({ where: { helpers: { some: { email: account.email } }, NOT: { ownerId: account.id } }, orderBy: { updatedAt: "desc" }, include })
       : Promise.resolve([]),
   ]);
-  const progress = await matchProgress(getDb(), [...tournaments, ...helping].filter((t) => t.status === "IN_PROGRESS").map((t) => t.id));
+  const [progress, champions] = await Promise.all([
+    matchProgress(getDb(), [...tournaments, ...helping].filter((t) => t.status === "IN_PROGRESS").map((t) => t.id)),
+    championNames(getDb(), [...tournaments, ...helping]),
+  ]);
   const count = (t: (typeof tournaments)[number]) => (t.teamSize > 1 && t.teamMode !== "SQUADS" ? t._count.players : t._count.participants);
   const unit = (t: (typeof tournaments)[number]) => (t.teamSize > 1 && t.teamMode === "SQUADS" ? "team" : "player") as "team" | "player";
 
@@ -51,7 +55,7 @@ export default async function DashboardPage() {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {helping.map((t) => (
               <li key={t.id}>
-                <TournamentCard tournament={t} players={count(t)} unit={unit(t)} mine={false} progress={progress.get(t.id)} />
+                <TournamentCard tournament={t} players={count(t)} unit={unit(t)} mine={false} progress={progress.get(t.id)} champion={champions.get(t.id)} />
               </li>
             ))}
           </ul>
@@ -86,6 +90,7 @@ export default async function DashboardPage() {
                   unit={t.teamSize > 1 && t.teamMode === "SQUADS" ? "team" : "player"}
                         mine={false}
                         progress={progress.get(t.id)}
+                        champion={champions.get(t.id)}
                       />
                       <DeleteTournamentButton id={t.id} name={t.name} className="absolute right-3.5 bottom-3.5" />
                     </li>

@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/molecules/EmptyState";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { TournamentCard } from "@/components/organisms/TournamentCard";
 import { matchProgress } from "@/lib/progress";
+import { championNames } from "@/lib/champions";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +55,10 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
       take: LIMIT,
     }),
   ]);
-  const progress = await matchProgress(db, tournaments.filter((t) => t.status === "IN_PROGRESS").map((t) => t.id));
+  const [progress, champions] = await Promise.all([
+    matchProgress(db, tournaments.filter((t) => t.status === "IN_PROGRESS").map((t) => t.id)),
+    championNames(db, tournaments),
+  ]);
   const filtered = !!(q || status);
 
   return (
@@ -62,7 +66,6 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
       <PageHeader
         title="Tournaments"
         description="Every public bracket on Laurel, newest first."
-        actions={<ButtonLink href="/tournaments/new">New tournament</ButtonLink>}
       />
 
       <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -150,6 +153,7 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
                   unit={t.teamSize > 1 && t.teamMode === "SQUADS" ? "team" : "player"}
                   mine={!!userId && t.ownerId === userId}
                   progress={progress.get(t.id)}
+                  champion={champions.get(t.id)}
                 />
               </li>
             ))}

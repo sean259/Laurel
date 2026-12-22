@@ -3,6 +3,11 @@ import { ButtonLink } from "@/components/atoms/Button";
 import { Card } from "@/components/atoms/Card";
 import { LaurelMark } from "@/components/atoms/LaurelMark";
 import { SampleBracket } from "@/components/organisms/SampleBracket";
+import { TournamentCard } from "@/components/organisms/TournamentCard";
+import Link from "next/link";
+import { getDb } from "@/lib/db";
+import { matchProgress } from "@/lib/progress";
+import { championNames } from "@/lib/champions";
 
 // Icon paths (24×24, stroked) for the feature cards.
 const icons = {
@@ -12,15 +17,21 @@ const icons = {
   report: "M9 12l2 2 4-4M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z",
   series: "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4",
   phone: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2",
+  teams: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5.5M18 20a6 6 0 0 0-3-5.2",
+  chat: "M4 5h16v11H9l-5 4z M8 10h8",
+  stream: "M3 6h18v12H3zM10 9.5v5l4-2.5z",
+  profile: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
 };
 
 const features: { title: string; body: string; icon: keyof typeof icons }[] = [
-  { icon: "bracket", title: "Four formats", body: "Single and double elimination, round robin and Swiss, with live standings." },
-  { icon: "seed", title: "Smart seeding", body: "Top seeds are kept apart and byes are handled automatically." },
-  { icon: "live", title: "Live for everyone", body: "Results and sign-ups appear on every screen within seconds, no refreshing." },
+  { icon: "bracket", title: "Every format", body: "Single and double elimination, round robin, Swiss, and groups into playoffs." },
+  { icon: "live", title: "Live, game by game", body: "Scores land on every screen within seconds, down to each game of a best-of series." },
   { icon: "report", title: "Players report, you confirm", body: "Players send in their own scores. Nothing counts until you approve it." },
-  { icon: "series", title: "Best-of series", body: "Single games or best of 3, 5 or 7, with a longer final if you like." },
-  { icon: "phone", title: "Made for phones", body: "Follow the bracket round by round, and swipe between rounds." },
+  { icon: "teams", title: "Teams made easy", body: "Squads sign up together, or mix solo players into teams balanced by role." },
+  { icon: "chat", title: "Discord built in", body: "Results, announcements and reminders post to your server by themselves." },
+  { icon: "stream", title: "Ready for stream", body: "Scoreboard, bracket and standings overlays that drop straight into OBS." },
+  { icon: "profile", title: "Profiles and leaderboards", body: "Every player gets a record of titles, wins and MVPs across tournaments." },
+  { icon: "phone", title: "Made for phones", body: "Sign up, check in and follow the bracket round by round from any phone." },
 ];
 
 const steps = [
@@ -29,8 +40,26 @@ const steps = [
   { n: "03", title: "Play it out", body: "Start the bracket and report scores until a champion is crowned." },
 ];
 
+// Order for "Happening on Laurel": live first, then open sign-ups, then just finished.
+const rank = (t: { status: string; registrationOpen: boolean }) => (t.status === "IN_PROGRESS" ? 0 : t.status === "DRAFT" && t.registrationOpen ? 1 : t.status === "COMPLETED" ? 2 : 3);
+
 export default async function Home() {
-  const signedIn = !!(await currentUser());
+  const db = getDb();
+  const [user, recent] = await Promise.all([
+    currentUser(),
+    db.tournament.findMany({
+      where: { visibility: "PUBLIC", OR: [{ status: { not: "DRAFT" } }, { registrationOpen: true }] },
+      orderBy: { updatedAt: "desc" },
+      include: { _count: { select: { participants: true, players: true } } },
+      take: 12,
+    }),
+  ]);
+  const signedIn = !!user;
+  const showcase = recent.sort((a, b) => rank(a) - rank(b)).slice(0, 3);
+  const [progress, champions] = await Promise.all([
+    matchProgress(db, showcase.filter((t) => t.status === "IN_PROGRESS").map((t) => t.id)),
+    championNames(db, showcase),
+  ]);
   return (
     <div className="rise-in space-y-24 pb-8">
       {/* Hero */}
@@ -66,11 +95,40 @@ export default async function Home() {
         </div>
       </section>
 
+      {/* Real tournaments, so the site shows itself off. */}
+      {showcase.length > 0 && (
+        <section>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="font-display text-3xl font-semibold text-ink sm:text-4xl">Happening on Laurel</h2>
+              <p className="mt-3 text-muted">Live brackets, open sign-ups and fresh champions.</p>
+            </div>
+            <Link href="/tournaments" className="rounded font-medium text-accent-ink underline-offset-4 hover:underline">
+              Browse all tournaments <span aria-hidden>→</span>
+            </Link>
+          </div>
+          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {showcase.map((t) => (
+              <li key={t.id}>
+                <TournamentCard
+                  tournament={t}
+                  players={t.teamSize > 1 && t.teamMode !== "SQUADS" ? t._count.players : t._count.participants}
+                  unit={t.teamSize > 1 && t.teamMode === "SQUADS" ? "team" : "player"}
+                  mine={!!user && t.ownerId === user.id}
+                  progress={progress.get(t.id)}
+                  champion={champions.get(t.id)}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* Features */}
       <section>
         <h2 className="font-display text-3xl font-semibold text-ink sm:text-4xl">Everything a bracket needs</h2>
         <p className="mt-3 max-w-xl text-muted">Nothing it doesn&apos;t. Built for organizers who&apos;d rather be running the event.</p>
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {features.map((f) => (
             <Card
               key={f.title}

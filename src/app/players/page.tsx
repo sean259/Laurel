@@ -111,6 +111,11 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
   });
   const rows = buildLeaderboard(tournaments, sort).slice(0, SHOWN);
   const showMvps = rows.some((r) => r.mvps > 0);
+  // The top three get cards; the table carries on from 4th.
+  const top = rows.length >= 3 ? rows.slice(0, 3) : [];
+  const tableRows = rows.slice(top.length);
+  const stat = (r: (typeof rows)[number]) =>
+    sort === "mvps" ? `${r.mvps} MVP${r.mvps === 1 ? "" : "s"}` : sort === "wins" ? `${r.wins} win${r.wins === 1 ? "" : "s"}` : `${r.titles} title${r.titles === 1 ? "" : "s"}`;
 
   return (
     <div>
@@ -145,6 +150,37 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
       {rows.length === 0 ? (
         <EmptyState title="No players yet" body="Players show up here once a public tournament has started." />
       ) : (
+        <>
+          {top.length > 0 && (
+            <ol className="mb-4 grid gap-2 sm:grid-cols-3 sm:gap-3" aria-label="Top three">
+              {top.map((r, i) => (
+                <li key={r.name}>
+                  <Link
+                    href={playerHref(r.name)}
+                    className="group relative flex h-full items-center gap-4 overflow-hidden rounded-2xl border border-line bg-surface p-3 transition sm:p-4 duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-lg hover:shadow-elevate motion-reduce:hover:translate-y-0"
+                  >
+                    <span aria-hidden className={`absolute inset-x-0 top-0 h-1 ${["bg-amber-400", "bg-zinc-400", "bg-orange-400"][i]}`} />
+                    <span className="relative shrink-0">
+                      <span aria-hidden className="grid h-11 w-11 place-items-center rounded-xl bg-accent-tint font-display text-xl sm:h-14 sm:w-14 sm:rounded-2xl sm:text-2xl font-semibold text-accent-tint-ink">
+                        {r.name.charAt(0).toUpperCase()}
+                      </span>
+                      <span className={`absolute -bottom-1.5 -right-1.5 grid h-6 min-w-6 place-items-center rounded-full bg-surface px-1 text-xs font-bold tabular-nums ring-1 ${medalClass(i + 1)}`}>
+                        <span className="sr-only">Rank </span>
+                        {i + 1}
+                      </span>
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-display text-xl font-semibold text-ink group-hover:text-accent-ink">{r.name}</span>
+                      <span className="mt-0.5 block text-sm text-muted">
+                        {stat(r)} · {r.wins}–{r.losses}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          )}
+          {tableRows.length > 0 && (
         <Card padding="none" radius="2xl" className="overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">Players ranked by {SORT_LABELS[sort].toLowerCase()}</caption>
@@ -160,7 +196,9 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {rows.map((r, i) => (
+              {tableRows.map((r, n) => {
+                const i = n + top.length;
+                return (
                 <tr key={r.name} className="transition-colors hover:bg-canvas">
                   <td className="px-4 py-2.5 text-right">
                     <span className={`inline-grid h-7 min-w-7 place-items-center rounded-full px-1.5 text-xs font-semibold tabular-nums ${i < 3 ? `ring-1 ring-inset ${medalClass(i + 1)}` : "text-subtle"}`}>{i + 1}</span>
@@ -178,10 +216,13 @@ export default async function PlayersPage({ searchParams }: { searchParams: Prom
                   {showMvps && <td className="px-3 py-2.5 text-right tabular-nums text-muted">{r.mvps ? <><span aria-hidden className="text-amber-500">★ </span>{r.mvps}</> : "–"}</td>}
                   <td className="hidden px-4 py-2.5 text-right tabular-nums text-muted sm:table-cell">{r.events}</td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </Card>
+          )}
+        </>
       )}
       <p className="mt-3 text-sm text-subtle">
         Counts the {COUNTED} newest public tournaments that have started{game ? ` in ${game}` : ""}. Players are matched by name, and team results count for every player on the team.
