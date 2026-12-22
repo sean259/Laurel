@@ -138,6 +138,8 @@ Browser ──fetch──▶ /api/... route ──Zod validate──▶ Prisma t
 - [x] Double elimination (winners and losers brackets, grand final with bracket reset)
 - [x] Swiss (pairing by record, avoid rematches, Buchholz tiebreak)
 - [ ] Group stage → playoffs (round-robin groups feed a single-elim bracket)
+- [x] Game presets: picking a common game fills in team size, team mode and match length (editable)
+- [x] Squad sign-up: whole teams register with a team name, roster and up to 2 subs; the captain reports results
 - [x] Best-of-N matches (Bo1/3/5/7 as games won, optional longer final)
 - [ ] Third-place match option
 - [ ] Bracket rendering with SVG connector lines

@@ -52,6 +52,9 @@ model Tournament {
   ownerId              String?
   // 1 = solo (each player is a bracket entry); 2+ = players are mixed into random teams
   teamSize             Int              @default(1)
+  // Team tournaments: RANDOM = players sign up alone and get mixed into teams;
+  // SQUADS = whole teams sign up together (a team name and its players).
+  teamMode             TeamMode         @default(RANDOM)
   // Anyone with the link can add themselves while this is on (DRAFT only)
   registrationOpen     Boolean          @default(false)
   // Optional sign-up limits: most entries (players, for team tournaments) and when the link stops working
@@ -128,4 +131,9 @@ model Match {
 
   @@unique([tournamentId, bracket, round, position])
   @@index([tournamentId])
+}
+
+enum TeamMode {
+  RANDOM
+  SQUADS
 }

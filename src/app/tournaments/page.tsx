@@ -146,7 +146,8 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
               <li key={t.id}>
                 <TournamentCard
                   tournament={t}
-                  players={t.teamSize > 1 ? t._count.players : t._count.participants}
+                  players={t.teamSize > 1 && t.teamMode !== "SQUADS" ? t._count.players : t._count.participants}
+                  unit={t.teamSize > 1 && t.teamMode === "SQUADS" ? "team" : "player"}
                   mine={!!userId && t.ownerId === userId}
                   progress={progress.get(t.id)}
                 />

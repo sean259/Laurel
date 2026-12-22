@@ -7,10 +7,13 @@ export function TeamGrid({
   teams,
   showSeeds = true,
   canRename = false,
+  starters,
 }: {
   teams: Pick<Participant, "id" | "seed" | "name" | "members">[];
   showSeeds?: boolean;
   canRename?: boolean;
+  /** Squads: players after this many are marked as subs. */
+  starters?: number;
 }) {
   return (
     <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -35,6 +38,7 @@ export function TeamGrid({
                   {m.trim().charAt(0).toUpperCase()}
                 </span>
                 {m}
+                {starters !== undefined && i >= starters && <span className="text-[10px] font-semibold uppercase tracking-wide text-subtle">sub</span>}
               </li>
             ))}
           </ul>

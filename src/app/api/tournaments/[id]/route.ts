@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { PRIVATE_SIGNUPS_ERROR, updateTournamentSchema } from "@/lib/validation";
+import { PRIVATE_SIGNUPS_ERROR, entriesError, isSquads, updateTournamentSchema } from "@/lib/validation";
+import { parseSquadLine, squadLine } from "@/lib/squads";
 import { denyUnlessOwner } from "@/lib/access";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -18,7 +19,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const { name, game, format, teamSize, bestOf, finalsBestOf, registrationOpen, visibility, maxEntries, registrationClosesAt, participants, previousParticipants } =
+  const { name, game, format, teamSize, teamMode, bestOf, finalsBestOf, registrationOpen, visibility, maxEntries, registrationClosesAt, participants, previousParticipants } =
     parsed.data;
   const closesAt = registrationClosesAt ? new Date(registrationClosesAt) : registrationClosesAt; // Date, null (clear) or undefined
   if (closesAt && closesAt <= new Date()) {
@@ -35,7 +36,18 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (!tournament) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const draft = tournament.status === "DRAFT";
-  const currentList = (draft && tournament.teamSize > 1 ? tournament.players : tournament.participants).map((p) => p.name);
+  // The list as the editor showed it: random-team pool players, squads as "Team: A, B" lines, or names.
+  const listOf = (t: typeof tournament) =>
+    draft && isSquads(t)
+      ? t.participants.map((p) => squadLine({ name: p.name, members: p.members }))
+      : (draft && t.teamSize > 1 ? t.players : t.participants).map((p) => p.name);
+  const currentList = listOf(tournament);
+  const nextSize = teamSize ?? tournament.teamSize;
+  const nextMode = teamMode ?? tournament.teamMode;
+  if (participants) {
+    const problem = entriesError(participants, draft ? nextSize : 1, draft ? nextMode : "RANDOM");
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+  }
   if (participants && previousParticipants && !sameList(previousParticipants, currentList)) {
     return NextResponse.json(
       { error: "The player list changed while you were editing (someone may have signed up). Reload the page and try again." },
@@ -56,6 +68,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
     tournament.registrationClosesAt <= new Date();
   if (format && format !== tournament.format && !draft) {
     return NextResponse.json({ error: "Reset the tournament to draft to change the format" }, { status: 409 });
+  }
+  if (teamMode && teamMode !== tournament.teamMode && !draft) {
+    return NextResponse.json({ error: "Reset the tournament to draft to change how teams are formed" }, { status: 409 });
   }
   if (teamSize && teamSize !== tournament.teamSize && !draft) {
     return NextResponse.json({ error: "Reset the tournament to draft to change the team size" }, { status: 409 });
@@ -84,17 +99,19 @@ export async function PATCH(req: Request, { params }: Ctx) {
         ...(nowPrivate && { registrationOpen: false }),
         ...(draft && format && { format }),
         ...(draft && teamSize && { teamSize }),
+        ...(draft && teamMode && { teamMode }),
       },
     });
 
     if (draft) {
       // The "player list" is the bracket entries for solo, or the pool to mix for teams.
-      const wasTeams = tournament.teamSize > 1;
-      const nowTeams = (teamSize ?? tournament.teamSize) > 1;
-      const current = (wasTeams ? tournament.players : tournament.participants).map((p) => p.name);
-      const list = participants ?? current;
-      const sizeUnchanged = teamSize === undefined || teamSize === tournament.teamSize;
-      if (sizeUnchanged && sameList(list, current)) return; // keep any mixed teams
+      const nowPool = nextSize > 1 && nextMode !== "SQUADS"; // random teams: players wait in the pool
+      const nowSquads = nextSize > 1 && nextMode === "SQUADS";
+      const list = participants ?? currentList;
+      const kindUnchanged = nextSize === tournament.teamSize && nextMode === tournament.teamMode;
+      if (kindUnchanged && sameList(list, currentList)) return; // keep any mixed teams
+      // Switching between kinds without a new list would misread the old one, so start empty.
+      if (!kindUnchanged && !participants && (isSquads(tournament) || nowSquads)) list.length = 0;
 
       // No matches yet, so everything can simply be replaced. Any mixed teams are now stale.
       // Players who signed up themselves keep their reporting key (matched by name).
@@ -104,7 +121,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
       const keyOf = (name: string) => keys.get(name.toLowerCase()) ?? null;
       await tx.participant.deleteMany({ where: { tournamentId: id } });
       await tx.player.deleteMany({ where: { tournamentId: id } });
-      if (nowTeams) {
+      if (nowSquads) {
+        // The captain's key (on the team) is kept when the team name is unchanged.
+        await tx.participant.createMany({
+          data: list.map(parseSquadLine).map((s, i) => ({ name: s.name, members: s.members, playerKey: keyOf(s.name), seed: i + 1, tournamentId: id })),
+        });
+      } else if (nowPool) {
         await tx.player.createMany({ data: list.map((p) => ({ name: p, playerKey: keyOf(p), tournamentId: id })) });
       } else {
         await tx.participant.createMany({

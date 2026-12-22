@@ -15,14 +15,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const parsed = renameSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
   const db = getDb();
-  const t = await db.tournament.findUnique({ where: { id }, select: { teamSize: true, visibility: true } });
+  const t = await db.tournament.findUnique({ where: { id }, select: { teamSize: true, teamMode: true, visibility: true } });
   if (!t) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (t.visibility === "PRIVATE") {
     return NextResponse.json({ error: "Private tournaments can't be opened by players. Make it unlisted first." }, { status: 409 });
   }
   const { key, hash: playerKey } = await newPlayerKey();
   const where = { tournamentId: id, name: { equals: parsed.data.name, mode: "insensitive" as const } };
-  const { count } = t.teamSize > 1 ? await db.player.updateMany({ where, data: { playerKey } }) : await db.participant.updateMany({ where, data: { playerKey } });
+  const { count } = t.teamSize > 1 && t.teamMode !== "SQUADS" ? await db.player.updateMany({ where, data: { playerKey } }) : await db.participant.updateMany({ where, data: { playerKey } });
   if (count === 0) return NextResponse.json({ error: "No player with that name" }, { status: 404 });
   return NextResponse.json({ key });
 }

@@ -30,8 +30,10 @@ export default async function JoinPage({ params }: Props) {
     include: { _count: { select: { participants: true, players: true } } },
   });
   if (!t || t.visibility === "PRIVATE") notFound();
-  const teams = t.teamSize > 1;
+  const squads = t.teamSize > 1 && t.teamMode === "SQUADS";
+  const teams = t.teamSize > 1 && !squads; // random teams
   const signedUp = teams ? t._count.players : t._count.participants;
+  const unit = squads ? (signedUp === 1 ? "team has" : "teams have") : signedUp === 1 ? "player has" : "players have";
   const state = signupState(t, signedUp);
 
   return (
@@ -43,7 +45,7 @@ export default async function JoinPage({ params }: Props) {
           <div className="mt-3 flex flex-wrap justify-center gap-1.5">
             <Badge tone="outline">{t.game ?? "Any game"}</Badge>
             <Badge tone="outline">{formatLabel(t.format)}</Badge>
-            <Badge tone="outline">{teams ? `${t.teamSize}v${t.teamSize}, random teams` : "Solo"}</Badge>
+            <Badge tone="outline">{squads ? `${t.teamSize}v${t.teamSize} squads` : teams ? `${t.teamSize}v${t.teamSize}, random teams` : "Solo"}</Badge>
           </div>
           <p className="mt-3 text-sm">
             {t.maxEntries !== null ? (
@@ -53,7 +55,7 @@ export default async function JoinPage({ params }: Props) {
               </>
             ) : (
               <>
-                <span className="font-semibold text-ink tabular-nums">{signedUp}</span> {signedUp === 1 ? "player has" : "players have"}{" "}
+                <span className="font-semibold text-ink tabular-nums">{signedUp}</span> {unit}{" "}
                 signed up
               </>
             )}
@@ -67,7 +69,7 @@ export default async function JoinPage({ params }: Props) {
       }
     >
       {state === "open" ? (
-        <JoinForm tournamentId={t.id} teams={teams} />
+        <JoinForm tournamentId={t.id} teams={teams} squadSize={squads ? t.teamSize : 0} />
       ) : (
         <div className="text-center">
           <p className="rounded-xl bg-surface-sunken px-4 py-3 text-sm text-muted">

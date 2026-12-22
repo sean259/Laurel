@@ -16,10 +16,13 @@ export function TournamentCard({
   players,
   mine,
   progress,
+  unit = "player",
 }: {
   tournament: Pick<Tournament, "id" | "name" | "game" | "status" | "format" | "teamSize" | "createdAt" | "visibility" | "registrationOpen">;
   players: number;
   mine: boolean;
+  /** What the count is: players, or teams for squad tournaments. */
+  unit?: "player" | "team";
   /** Matches played so far (shown for live tournaments). */
   progress?: Progress;
 }) {
@@ -76,7 +79,7 @@ export function TournamentCard({
         {t.teamSize > 1 && <Badge tone="outline">{`${t.teamSize}v${t.teamSize}`}</Badge>}
         {t.visibility !== "PUBLIC" && <Badge tone="neutral">{visibilityLabel(t.visibility)}</Badge>}
         <span className="ml-auto tabular-nums">
-          {players} {players === 1 ? "player" : "players"} · <time dateTime={t.createdAt.toISOString()}>{dateFmt.format(t.createdAt)}</time>
+          {players} {unit}{players === 1 ? "" : "s"} · <time dateTime={t.createdAt.toISOString()}>{dateFmt.format(t.createdAt)}</time>
         </span>
       </div>
     </Link>

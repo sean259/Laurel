@@ -21,6 +21,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error: "Reset the tournament to draft to mix new teams" }, { status: 409 });
   }
   if (t.teamSize < 2) return NextResponse.json({ error: "This is a solo tournament" }, { status: 400 });
+  if (t.teamMode === "SQUADS") return NextResponse.json({ error: "Squads sign up as whole teams, so there's nothing to mix" }, { status: 409 });
 
   let teams: string[][];
   try {

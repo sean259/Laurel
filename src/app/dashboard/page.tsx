@@ -62,7 +62,8 @@ export default async function DashboardPage() {
                     <li key={t.id}>
                       <TournamentCard
                         tournament={t}
-                        players={t.teamSize > 1 ? t._count.players : t._count.participants}
+                        players={t.teamSize > 1 && t.teamMode !== "SQUADS" ? t._count.players : t._count.participants}
+                  unit={t.teamSize > 1 && t.teamMode === "SQUADS" ? "team" : "player"}
                         mine={false}
                         progress={progress.get(t.id)}
                       />

@@ -1,15 +1,32 @@
 import { z } from "zod";
+import { parseSquadLine, squadsError } from "./squads";
 
 const name = z.string().trim().min(1, "Name is required").max(100);
 const format = z.enum(["SINGLE_ELIMINATION", "DOUBLE_ELIMINATION", "ROUND_ROBIN", "SWISS"]);
 const playerName = z.string().trim().min(1, "Enter a name").max(60, "Names can be up to 60 characters");
 export const MAX_ENTRIES = 256;
-const participants = z.array(playerName).max(MAX_ENTRIES, `Maximum is ${MAX_ENTRIES} players`);
-export const MAX_TEAM_SIZE = 10;
+// Entries are player names, or for squad tournaments "Team: Player, Player, …" lines (checked by entriesError).
+const participants = z.array(z.string().trim().min(1, "Enter a name").max(800)).max(MAX_ENTRIES, `Maximum is ${MAX_ENTRIES} entries`);
+export const MAX_TEAM_SIZE = 11;
+export const teamMode = z.enum(["RANDOM", "SQUADS"]);
+export type TeamMode = z.infer<typeof teamMode>;
 const teamSize = z.number().int().min(1).max(MAX_TEAM_SIZE);
 
 /** Fewest players a tournament can start with: 2 entries, or enough players for 2 teams. */
 export const minPlayers = (size: number) => (size > 1 ? size * 2 : 2);
+
+/** Squad tournaments: entries are whole teams. */
+export const isSquads = (t: { teamSize: number; teamMode: string }) => t.teamSize > 1 && t.teamMode === "SQUADS";
+
+/** Fewest entries in the list to start: 2 squads, or minPlayers. */
+export const minEntries = (size: number, mode: string) => (size > 1 && mode === "SQUADS" ? 2 : minPlayers(size));
+
+/** What's wrong with a list of entries for this kind of tournament, or null. */
+export function entriesError(list: string[], size: number, mode: string): string | null {
+  if (size > 1 && mode === "SQUADS") return squadsError(list.map(parseSquadLine), size);
+  const tooLong = list.find((n) => n.length > 60);
+  return tooLong ? "Names can be up to 60 characters" : null;
+}
 
 export const visibility = z.enum(["PUBLIC", "UNLISTED", "PRIVATE"]);
 export const PRIVATE_SIGNUPS_ERROR = "Private tournaments can't take sign-ups. Make it unlisted to share a sign-up link.";
@@ -27,6 +44,7 @@ export const createTournamentSchema = z
     game: z.string().trim().max(100).optional(),
     format,
     teamSize: teamSize.default(1),
+    teamMode: teamMode.default("RANDOM"),
     bestOf: bestOf.default(1),
     finalsBestOf: finalsBestOf.default(null),
     registrationOpen: z.boolean().default(false),
@@ -34,8 +52,12 @@ export const createTournamentSchema = z
     // Solo: the bracket entries in seed order. Teams: the pool of players to mix.
     participants,
   })
-  .refine((t) => t.registrationOpen || t.participants.length >= minPlayers(t.teamSize), {
+  .refine((t) => t.registrationOpen || t.participants.length >= minEntries(t.teamSize, t.teamMode), {
     message: "Add more players, or let players sign up with a link",
+  })
+  .superRefine((t, ctx) => {
+    const e = entriesError(t.participants, t.teamSize, t.teamMode);
+    if (e) ctx.addIssue({ code: "custom", message: e });
   })
   .refine((t) => !(t.registrationOpen && t.visibility === "PRIVATE"), { message: PRIVATE_SIGNUPS_ERROR });
 
@@ -48,6 +70,7 @@ export const updateTournamentSchema = z.object({
   game: z.string().trim().max(100).nullable().optional(), // "" or null clears it
   format: format.optional(),
   teamSize: teamSize.optional(),
+  teamMode: teamMode.optional(),
   bestOf: bestOf.optional(),
   finalsBestOf: finalsBestOf.optional(),
   registrationOpen: z.boolean().optional(),
@@ -60,6 +83,12 @@ export const updateTournamentSchema = z.object({
 });
 
 export const joinSchema = z.object({ name: playerName });
+
+/** A squad signing up: team name and its players (roster size is checked against the tournament). */
+export const joinSquadSchema = z.object({
+  team: playerName,
+  members: z.array(playerName).min(1).max(MAX_TEAM_SIZE + 2),
+});
 
 export const renameSchema = z.object({ name: playerName });
 

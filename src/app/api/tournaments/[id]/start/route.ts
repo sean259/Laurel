@@ -19,7 +19,8 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error: "Tournament already started" }, { status: 409 });
   }
   if (tournament.participants.length < 2) {
-    const error = tournament.teamSize > 1 ? "Mix the players into teams first" : "Need at least 2 players to start";
+    const error =
+      tournament.teamSize < 2 ? "Need at least 2 players to start" : tournament.teamMode === "SQUADS" ? "Need at least 2 squads to start" : "Mix the players into teams first";
     return NextResponse.json({ error }, { status: 409 });
   }
 

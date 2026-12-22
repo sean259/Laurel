@@ -4,6 +4,8 @@ import { currentUserId } from "@/lib/access";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { DangerZone } from "@/components/organisms/DangerZone";
 import { TournamentForm } from "@/components/organisms/TournamentForm";
+import { squadLine } from "@/lib/squads";
+import { isSquads } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +15,7 @@ export default async function EditTournamentPage({ params }: { params: Promise<{
   const t = await db.tournament.findUnique({
     where: { id },
     include: {
-      participants: { orderBy: { seed: "asc" }, select: { name: true } },
+      participants: { orderBy: { seed: "asc" }, select: { name: true, members: true } },
       players: { orderBy: { createdAt: "asc" }, select: { name: true } },
     },
   });
@@ -40,13 +42,18 @@ export default async function EditTournamentPage({ params }: { params: Promise<{
           game: t.game,
           format: t.format,
           teamSize: t.teamSize,
+          teamMode: t.teamMode,
           bestOf: t.bestOf,
           finalsBestOf: t.finalsBestOf,
           registrationOpen: t.registrationOpen,
           visibility: t.visibility,
           started,
           // Draft team tournaments edit the player pool; otherwise the bracket entries.
-          participants: (!started && t.teamSize > 1 ? t.players : t.participants).map((p) => p.name),
+          // Draft squads are edited as "Team: Player, Player" lines; started tournaments only rename.
+          participants:
+            !started && isSquads(t)
+              ? t.participants.map((p) => squadLine({ name: p.name, members: p.members }))
+              : (!started && t.teamSize > 1 ? t.players : t.participants).map((p) => p.name),
         }}
       />
       <DangerZone id={t.id} name={t.name} started={started} />

@@ -6,7 +6,7 @@ import { formatLabel, visibilityLabel } from "@/lib/formats";
 import { computeStandings, findChampion, findRunnerUp } from "@/lib/standings";
 import { swissRoundCount } from "@/lib/swiss";
 import { teamCount } from "@/lib/teams";
-import { minPlayers } from "@/lib/validation";
+import { isSquads, minPlayers } from "@/lib/validation";
 import { ButtonLink } from "@/components/atoms/Button";
 import { Card } from "@/components/atoms/Card";
 import { ActionButton } from "@/components/molecules/ActionButton";
@@ -45,14 +45,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       game: true,
       status: true,
       teamSize: true,
+      teamMode: true,
       _count: { select: { players: true, participants: true } },
     },
   });
   if (!t || !canView(t, await currentUserId())) return { title: "Tournament not found" };
   // The line under the title in link previews, e.g. "Live · Single elimination · Basketball · 2v2 · 10 players".
-  const count = t.teamSize > 1 ? t._count.players : t._count.participants;
+  const squadMode = t.teamSize > 1 && t.teamMode === "SQUADS";
+  const count = t.teamSize > 1 && !squadMode ? t._count.players : t._count.participants;
+  const unit = squadMode ? "team" : "player";
   const status = { DRAFT: "Upcoming", IN_PROGRESS: "Live", COMPLETED: "Completed" }[t.status];
-  const description = [status, formatLabel(t.format), t.game ?? "Any game", t.teamSize > 1 ? `${t.teamSize}v${t.teamSize}` : "Solo", `${count} player${count === 1 ? "" : "s"}`].join(" · ");
+  const description = [status, formatLabel(t.format), t.game ?? "Any game", t.teamSize > 1 ? `${t.teamSize}v${t.teamSize}` : "Solo", `${count} ${unit}${count === 1 ? "" : "s"}`].join(" · ");
   return {
     title: t.name,
     description,
@@ -87,8 +90,11 @@ export default async function TournamentPage({ params }: Props) {
   const canManage = tournament.ownerId !== null && tournament.ownerId === userId;
 
   const { format, matches, status, teamSize, players, participants } = tournament;
-  const teams = teamSize > 1;
+  const teamGame = teamSize > 1;
+  const squads = isSquads(tournament); // whole teams sign up together
+  const teams = teamGame && !squads; // random teams: players wait in a pool to be mixed
   const mixed = teams && participants.length > 0;
+  const squadPlayers = squads ? participants.reduce((n, p) => n + p.members.length, 0) : 0;
   const playerCount = teams ? players.length : participants.length;
   const signups = signupState(tournament, playerCount);
   const signupsOpen = signups === "open";
@@ -165,9 +171,11 @@ export default async function TournamentPage({ params }: Props) {
   const facts = [
     formatLabel(format),
     tournament.game ?? "Any game",
-    teams ? `${teamSize}v${teamSize}` : "Solo",
+    teamGame ? `${teamSize}v${teamSize}${squads ? " squads" : ""}` : "Solo",
     ...matchLength,
-    plural(playerCount, "player") + (mixed ? ` · ${plural(participants.length, "team")}` : ""),
+    squads
+      ? `${plural(participants.length, "team")} · ${plural(squadPlayers, "player")}`
+      : plural(playerCount, "player") + (mixed ? ` · ${plural(participants.length, "team")}` : ""),
     ...(tournament.visibility === "PUBLIC" ? [] : [visibilityLabel(tournament.visibility)]),
   ];
 
@@ -180,7 +188,17 @@ export default async function TournamentPage({ params }: Props) {
     </ButtonLink>
   );
 
-  const steps: SetupStep[] = teams
+  const steps: SetupStep[] = squads
+    ? [
+        {
+          label: "Get at least 2 squads",
+          detail: `${plural(participants.length, "team")} so far${signupsOpen ? ", sign-ups are open" : ""}.`,
+          done: canStart,
+          action: signupsOpen ? undefined : editLink("Add squads"),
+        },
+        { label: "Start the tournament", detail: `Sign-ups close and the ${formatLabel(format).toLowerCase()} bracket is generated.`, done: false, action: startButton },
+      ]
+    : teams
     ? [
         {
           label: `Gather at least ${needed} players`,
@@ -258,7 +276,7 @@ export default async function TournamentPage({ params }: Props) {
               <div>
                 <h2 className="font-display text-xl font-semibold text-ink">Sign-ups are open</h2>
                 <p className="mt-1 text-sm text-muted">
-                  Add your name to play in this tournament.
+                  {squads ? "Sign up your team to play in this tournament." : "Add your name to play in this tournament."}
                   {tournament.maxEntries !== null && ` ${tournament.maxEntries - playerCount} of ${tournament.maxEntries} spots left.`}
                   {tournament.registrationClosesAt && (
                     <>
@@ -274,7 +292,20 @@ export default async function TournamentPage({ params }: Props) {
             </Card>
           )}
 
-          {teams ? (
+          {squads ? (
+            <section>
+              <SectionHeading
+                title="Teams"
+                count={participants.length}
+                description={participants.length > 0 ? `Squads of ${teamSize}. Numbers are seeds, in sign-up order.${canManage ? " Use the pencil to rename a team." : ""}` : undefined}
+              />
+              {participants.length === 0 ? (
+                <EmptyState compact title="No teams have signed up yet" body={canManage ? "Share the sign-up link or add squads in Edit." : undefined} />
+              ) : (
+                <TeamGrid teams={participants} canRename={canManage} starters={teamSize} />
+              )}
+            </section>
+          ) : teams ? (
             <>
               <section>
                 <SectionHeading
@@ -327,7 +358,7 @@ export default async function TournamentPage({ params }: Props) {
                 standings={computeStandings(ids, matches, format)}
                 names={names}
                 showBuchholz={format === "SWISS"}
-                entryLabel={teams ? "Team" : "Player"}
+                entryLabel={teamGame ? "Team" : "Player"}
               />
             </section>
           )}
@@ -337,10 +368,10 @@ export default async function TournamentPage({ params }: Props) {
               <p className="mt-3 text-sm text-subtle">Tip: click a finished match to correct or undo its result.</p>
             )}
           </div>
-          {teams && (
+          {teamGame && (
             <section>
               <SectionHeading title="Teams" count={participants.length} />
-              <TeamGrid teams={participants} showSeeds={false} canRename={canManage} />
+              <TeamGrid teams={participants} showSeeds={false} canRename={canManage} starters={squads ? teamSize : undefined} />
             </section>
           )}
         </>

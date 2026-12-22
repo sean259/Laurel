@@ -5,8 +5,10 @@ import { useState } from "react";
 import type { Format } from "@/lib/engine";
 import { FORMATS, VISIBILITIES, type Visibility } from "@/lib/formats";
 import { BEST_OF_OPTIONS, bestOfLabel } from "@/lib/series";
+import { GAMES, findGame, presetSummary, type GamePreset } from "@/lib/games";
+import { MAX_SUBS } from "@/lib/squads";
 import { teamCount } from "@/lib/teams";
-import { MAX_ENTRIES, MAX_TEAM_SIZE, minPlayers } from "@/lib/validation";
+import { MAX_ENTRIES, MAX_TEAM_SIZE, entriesError, minEntries, type TeamMode } from "@/lib/validation";
 import { Alert } from "../atoms/Alert";
 import { Button } from "../atoms/Button";
 import { Card } from "../atoms/Card";
@@ -30,6 +32,7 @@ type Existing = {
   game: string | null;
   format: Format;
   teamSize: number;
+  teamMode: TeamMode;
   bestOf: number;
   finalsBestOf: number | null;
   registrationOpen: boolean;
@@ -51,6 +54,10 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
   const [players, setPlayers] = useState(tournament?.participants.join("\n") ?? "");
   const [renames, setRenames] = useState(tournament?.participants ?? []);
   const [teamSize, setTeamSize] = useState(tournament?.teamSize ?? 1);
+  const [teamMode, setTeamMode] = useState<TeamMode>(tournament?.teamMode ?? "RANDOM");
+  const [game, setGame] = useState(tournament?.game ?? "");
+  // The preset last applied from the game list (shown as a note with its variants).
+  const [preset, setPreset] = useState<GamePreset | null>(null);
   const [bestOf, setBestOf] = useState(tournament?.bestOf ?? 1);
   const [finalsBestOf, setFinalsBestOf] = useState<number | null>(tournament?.finalsBestOf ?? null);
   const [registrationOpen, setRegistrationOpen] = useState(tournament?.registrationOpen ?? false);
@@ -58,9 +65,25 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
   const isPrivate = visibility === "PRIVATE";
   const signups = registrationOpen && !isPrivate; // private tournaments have no sign-up link
   const teams = teamSize > 1;
+  const squads = teams && teamMode === "SQUADS";
   const count = locked ? renames.length : parse(players).length;
   const renamesValid = renames.every((r) => r.trim().length > 0);
-  const enough = locked || signups || count >= minPlayers(teamSize);
+  const enough = locked || signups || count >= minEntries(teamSize, teamMode);
+  const listError = !locked && count > 0 ? entriesError(parse(players), teamSize, teamMode) : null;
+
+  /** Picking a known game fills in its usual setup (everything stays editable). */
+  function chooseGame(value: string) {
+    setGame(value);
+    const g = findGame(value);
+    if (!g || g.name === preset?.name) return;
+    setPreset(g);
+    setBestOf(g.bestOf);
+    setFinalsBestOf(g.finalsBestOf);
+    if (!locked) {
+      setTeamSize(g.teamSize);
+      setTeamMode(g.teamMode);
+    }
+  }
   const tooMany = !locked && count > MAX_ENTRIES;
 
   function shuffle() {
@@ -83,8 +106,8 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
     const listChanged = !editing || list.length !== original.length || list.some((p, i) => p !== original[i]);
     const body = {
       name: form.get("name"),
-      game: editing ? String(form.get("game") ?? "") : form.get("game") || undefined,
-      ...(!locked && { format: form.get("format"), teamSize }),
+      game: editing ? game.trim() : game.trim() || undefined,
+      ...(!locked && { format: form.get("format"), teamSize, teamMode }),
       bestOf,
       finalsBestOf,
       registrationOpen: signups,
@@ -116,11 +139,11 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
   const countSummary = (
     <span aria-live="polite">
       <span className="font-medium text-ink">
-        {count} {count === 1 ? "player" : "players"}
+        {count} {squads ? (count === 1 ? "squad" : "squads") : count === 1 ? "player" : "players"}
       </span>
-      {teams && teamCount(count, teamSize) >= 2 && ` → ${teamCount(count, teamSize)} teams`}
-      {!tooMany && !enough && ` · need at least ${minPlayers(teamSize)}, or let players sign up`}
-      {signups && count === 0 && " · players will add themselves with the link"}
+      {teams && !squads && teamCount(count, teamSize) >= 2 && ` → ${teamCount(count, teamSize)} teams`}
+      {!tooMany && !enough && ` · need at least ${minEntries(teamSize, teamMode)}, or let ${squads ? "teams" : "players"} sign up`}
+      {signups && count === 0 && ` · ${squads ? "teams" : "players"} will add themselves with the link`}
     </span>
   );
 
@@ -132,9 +155,50 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
             <Field label="Name">
               <Input name="name" required maxLength={100} defaultValue={tournament?.name} placeholder="Friday Night Smash" />
             </Field>
-            <Field label="Game or sport" optional>
-              <Input name="game" maxLength={100} defaultValue={tournament?.game ?? ""} placeholder="Chess, FIFA, Valorant…" />
+            <Field
+              label="Game or sport"
+              optional
+              hint={
+                preset && findGame(game)?.name === preset.name ? (
+                  <span className="block">
+                    Set up for {preset.name}: <span className="font-medium text-ink">{presetSummary(preset)}</span>. Change anything below.
+                    {preset.variants && !locked && (
+                      <span className="mt-1.5 flex flex-wrap gap-1.5">
+                        {[{ label: `${preset.teamSize === 1 ? "1v1" : `${preset.teamSize}v${preset.teamSize}`}`, teamSize: preset.teamSize }, ...preset.variants].map((v) => (
+                          <button
+                            key={v.label}
+                            type="button"
+                            onClick={() => setTeamSize(v.teamSize)}
+                            className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors ${
+                              teamSize === v.teamSize ? "bg-ink text-on-ink" : "bg-surface-sunken text-muted hover:text-ink"
+                            }`}
+                          >
+                            {v.label}
+                          </button>
+                        ))}
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  "Pick from the list to fill in the usual team size and match length, or type any game."
+                )
+              }
+            >
+              <Input
+                name="game"
+                list="game-presets"
+                maxLength={100}
+                value={game}
+                onChange={(e) => chooseGame(e.target.value)}
+                placeholder="MLBB, Basketball, Chess…"
+                autoComplete="off"
+              />
             </Field>
+            <datalist id="game-presets">
+              {GAMES.map((g) => (
+                <option key={g.name} value={g.name} />
+              ))}
+            </datalist>
           </div>
         </Step>
 
@@ -190,15 +254,17 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
             <Field
               label="Players per team"
               hint={
-                teams
-                  ? "Players sign up on their own. You mix them into random teams before starting."
-                  : "Each player is their own entry in the bracket."
+                !teams
+                  ? "Each player is their own entry in the bracket."
+                  : squads
+                    ? `Teams sign up together with ${teamSize} players (plus up to ${MAX_SUBS} subs).`
+                    : "Players sign up on their own. You mix them into random teams before starting."
               }
             >
               <Select value={teamSize} disabled={locked} onChange={(e) => setTeamSize(Number(e.target.value))}>
                 {TEAM_SIZES.map((n) => (
                   <option key={n} value={n}>
-                    {n === 1 ? "Solo (1v1)" : `${n} per team (${n}v${n}), random teams`}
+                    {n === 1 ? "Solo (1v1)" : `${n} per team (${n}v${n})`}
                   </option>
                 ))}
               </Select>
@@ -221,6 +287,30 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
               </span>
             </label>
           </div>
+
+          {teams && (
+            <fieldset disabled={locked}>
+              <legend className="mb-2 text-sm font-medium text-ink">How teams are formed</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    { value: "SQUADS", label: "Squads", description: "Teams sign up together: a team name and its players. Best for esports and leagues." },
+                    { value: "RANDOM", label: "Random teams", description: "Players sign up alone and you mix them into random teams. Great for pick-up games." },
+                  ] as const
+                ).map((m) => (
+                  <label key={m.value} className={choiceCard}>
+                    <input type="radio" name="teamMode" value={m.value} checked={teamMode === m.value} onChange={() => setTeamMode(m.value)} className="peer sr-only" />
+                    <span
+                      aria-hidden
+                      className="absolute right-4 top-4 h-4 w-4 rounded-full border border-line-hover bg-surface peer-checked:border-[5px] peer-checked:border-accent-strong"
+                    />
+                    <span className="block pr-6 text-sm font-semibold text-ink">{m.label}</span>
+                    <span className="mt-1 block text-xs leading-relaxed text-muted">{m.description}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
 
           {locked ? (
             <div>
@@ -249,13 +339,23 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
           ) : (
             <Field
               label={
-                <>
-                  Players{" "}
-                  <span className="font-normal text-subtle">
-                    (one per line{teams ? "" : ", best seed first"}
-                    {signups ? ", optional" : ""})
-                  </span>
-                </>
+                squads ? (
+                  <>
+                    Squads{" "}
+                    <span className="font-normal text-subtle">
+                      (one per line: <span className="font-mono">Team name: Player, Player, …</span>
+                      {signups ? ", optional" : ""})
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    Players{" "}
+                    <span className="font-normal text-subtle">
+                      (one per line{teams ? "" : ", best seed first"}
+                      {signups ? ", optional" : ""})
+                    </span>
+                  </>
+                )
               }
               action={
                 !teams && (
@@ -265,7 +365,7 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
                 )
               }
               hint={countSummary}
-              error={tooMany ? `That is more than the maximum of ${MAX_ENTRIES} players.` : undefined}
+              error={tooMany ? `That is more than the maximum of ${MAX_ENTRIES} entries.` : (listError ?? undefined)}
             >
               <Textarea
                 value={players}
@@ -273,7 +373,11 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
                 required={!signups}
                 rows={8}
                 className="font-mono text-sm"
-                placeholder={"Aurora\nEmber\nNimbus\nVortex"}
+                placeholder={
+                  squads
+                    ? Array.from({ length: 2 }, (_, t) => `${["Night Owls", "Red Falcons"][t]}: ${Array.from({ length: teamSize }, (_, i) => ["Ana", "Ben", "Cy", "Dee", "Eli", "Fay", "Gus", "Hal", "Ivy", "Jo", "Kai"][(i + t * 5) % 11]).join(", ")}`).join("\n")
+                    : "Aurora\nEmber\nNimbus\nVortex"
+                }
               />
             </Field>
           )}
@@ -319,7 +423,7 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
           <Button
             type="submit"
             size="lg"
-            disabled={submitting || !enough || tooMany || (locked && !renamesValid)}
+            disabled={submitting || !enough || tooMany || listError !== null || (locked && !renamesValid)}
             className="flex-1"
           >
             {submitting && <Spinner />}
