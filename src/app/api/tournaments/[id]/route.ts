@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { PRIVATE_SIGNUPS_ERROR, entriesError, isSquads, updateTournamentSchema } from "@/lib/validation";
-import { parseSquadLine, squadLine } from "@/lib/squads";
+import { parseSquadLine, squadLine, squadOf } from "@/lib/squads";
 import { denyUnlessOwner } from "@/lib/access";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -19,7 +19,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const { name, game, format, teamSize, teamMode, bestOf, finalsBestOf, groupCount, advancePerGroup, thirdPlace, registrationOpen, checkInOpen, visibility, maxEntries, registrationClosesAt, participants, previousParticipants } =
+  const { name, game, format, teamSize, teamMode, bestOf, finalsBestOf, groupCount, advancePerGroup, thirdPlace, roles, registrationOpen, checkInOpen, visibility, maxEntries, registrationClosesAt, participants, previousParticipants } =
     parsed.data;
   const closesAt = registrationClosesAt ? new Date(registrationClosesAt) : registrationClosesAt; // Date, null (clear) or undefined
   if (closesAt && closesAt <= new Date()) {
@@ -39,7 +39,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   // The list as the editor showed it: random-team pool players, squads as "Team: A, B" lines, or names.
   const listOf = (t: typeof tournament) =>
     draft && isSquads(t)
-      ? t.participants.map((p) => squadLine({ name: p.name, members: p.members }))
+      ? t.participants.map((p) => squadLine(squadOf(p)))
       : (draft && t.teamSize > 1 ? t.players : t.participants).map((p) => p.name);
   const currentList = listOf(tournament);
   const nextSize = teamSize ?? tournament.teamSize;
@@ -97,6 +97,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
         ...(draft && groupCount !== undefined && { groupCount }),
         ...(draft && advancePerGroup !== undefined && { advancePerGroup }),
         ...(draft && thirdPlace !== undefined && { thirdPlace }),
+        ...(roles !== undefined && { roles }),
         ...(visibility !== undefined && { visibility }),
         ...(maxEntries !== undefined && { maxEntries }),
         ...(closesAt !== undefined && { registrationClosesAt: closesAt }),
@@ -140,6 +141,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
           data: list.map(parseSquadLine).map((s, i) => ({
             name: s.name,
             members: s.members,
+            memberRoles: s.roles ?? [],
             playerKey: teamKeys.get(s.name.toLowerCase()) ?? null,
             inviteCode: invites.get(s.name.toLowerCase()) ?? null,
             checkedIn: inOf(s.name),

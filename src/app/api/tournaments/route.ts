@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const { name, game, format, teamSize, teamMode, bestOf, finalsBestOf, groupCount, advancePerGroup, thirdPlace, registrationOpen, visibility, participants } = parsed.data;
+  const { name, game, format, teamSize, teamMode, bestOf, finalsBestOf, groupCount, advancePerGroup, thirdPlace, roles, registrationOpen, visibility, participants } = parsed.data;
   const squads = teamSize > 1 && teamMode === "SQUADS";
   const pool = teamSize > 1 && !squads; // random teams: players wait in the pool to be mixed
 
@@ -40,13 +40,14 @@ export async function POST(req: Request) {
       groupCount,
       advancePerGroup,
       thirdPlace,
+      roles: teamSize > 1 ? roles : [],
       registrationOpen,
       visibility,
       ownerId,
       // Solo: players are the bracket entries. Teams: players wait in the pool to be mixed.
       // Squads: each line is a team with its players.
       ...(squads
-        ? { participants: { create: participants.map(parseSquadLine).map((s, i) => ({ name: s.name, members: s.members, seed: i + 1 })) } }
+        ? { participants: { create: participants.map(parseSquadLine).map((s, i) => ({ name: s.name, members: s.members, memberRoles: s.roles ?? [], seed: i + 1 })) } }
         : pool
           ? { players: { create: participants.map((p) => ({ name: p })) } }
           : { participants: { create: participants.map((p, i) => ({ name: p, seed: i + 1 })) } }),

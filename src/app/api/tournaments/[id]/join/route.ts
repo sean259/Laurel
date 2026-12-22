@@ -7,6 +7,9 @@ import { SIGNUP_CLOSED_MESSAGES, signupState } from "@/lib/signups";
 import { MAX_SUBS, squadError } from "@/lib/squads";
 import { joinSchema, joinSquadSchema } from "@/lib/validation";
 
+/** The team's roles with one more member's role added (older teams may have fewer roles than members). */
+const rolesWith = (team: { members: string[]; memberRoles: string[] }, role: string) => [...team.members.map((_, i) => team.memberRoles[i] ?? ""), role];
+
 // Public: anyone with the registration link can add themselves while sign-ups are open
 // (switched on, before the close time, and with spots left).
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -24,6 +27,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       registrationClosesAt: true,
       teamSize: true,
       teamMode: true,
+      roles: true,
       visibility: true,
       _count: { select: { players: true, participants: true } },
     },
@@ -44,12 +48,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const sq = joinSquadSchema.safeParse(body);
     if (!sq.success) return NextResponse.json({ error: sq.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
     const data = sq.data;
+    // Roles must be ones this tournament offers ("" = none).
+    const offered = new Set(t.roles.map((r) => r.toLowerCase()));
+    const fixRole = (r: string | undefined) => t.roles.find((x) => x.toLowerCase() === (r ?? "").trim().toLowerCase()) ?? "";
+    const asked = "team" in data ? (data.roles ?? []) : [data.role ?? ""];
+    const unknown = asked.find((r) => r.trim() && !offered.has(r.trim().toLowerCase()));
+    if (unknown) return NextResponse.json({ error: `“${unknown}” isn't one of this tournament's roles.` }, { status: 400 });
     // Spot limits count teams, so a full tournament still lets people join a team or wait as free
     // agents (who can fill teams that are short).
     if (state !== "open" && !(state === "full" && !("team" in data))) return closed();
 
     const [others, singles] = await Promise.all([
-      db.participant.findMany({ where: { tournamentId: id }, select: { id: true, name: true, members: true, inviteCode: true } }),
+      db.participant.findMany({ where: { tournamentId: id }, select: { id: true, name: true, members: true, memberRoles: true, inviteCode: true } }),
       db.player.findMany({ where: { tournamentId: id }, select: { name: true } }),
     ]);
     const taken = new Set([...others.flatMap((o) => o.members), ...singles.map((p) => p.name)].map((n) => n.toLowerCase()));
@@ -69,13 +79,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         const me = data.key && KEY_PATTERN.test(data.key) ? await db.player.findFirst({ where: { tournamentId: id, playerKey: await hashKey(data.key) } }) : null;
         const onATeam = others.some((o) => o.members.some((m) => m.toLowerCase() === data.name.toLowerCase()));
         if (!me || me.name.toLowerCase() !== data.name.toLowerCase() || onATeam) return nameTaken(data.name);
-        await db.participant.update({ where: { id: team.id }, data: { members: { push: me.name } } });
+        await db.participant.update({ where: { id: team.id }, data: { members: { push: me.name }, memberRoles: rolesWith(team, fixRole(data.role) || (me.role ?? "")) } });
         await touch();
         return NextResponse.json({ ok: true, key: data.key, team: team.name }, { status: 201 });
       }
       await db.$transaction([
-        db.player.create({ data: { name: data.name, playerKey, tournamentId: id } }),
-        db.participant.update({ where: { id: team.id }, data: { members: { push: data.name } } }),
+        db.player.create({ data: { name: data.name, playerKey, role: fixRole(data.role) || null, tournamentId: id } }),
+        db.participant.update({ where: { id: team.id }, data: { members: { push: data.name }, memberRoles: rolesWith(team, fixRole(data.role)) } }),
       ]);
       await touch();
       return joined({ team: team.name });
@@ -83,11 +93,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
     if ("freeAgent" in data) {
       if (taken.has(data.name.toLowerCase())) return nameTaken(data.name);
-      await db.player.create({ data: { name: data.name, playerKey, tournamentId: id } });
+      await db.player.create({ data: { name: data.name, playerKey, role: fixRole(data.role) || null, tournamentId: id } });
       return joined();
     }
 
-    const squad = { name: data.team, members: data.members };
+    const squad = { name: data.team, members: data.members, roles: data.members.map((_, i) => fixRole(data.roles?.[i])) };
     const problem = squadError(squad, t.teamSize);
     if (problem) return NextResponse.json({ error: problem }, { status: 400 });
     if (others.some((o) => o.name.toLowerCase() === squad.name.toLowerCase())) {
@@ -105,7 +115,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     for (let attempt = 0; attempt < 5; attempt++) {
       const last = await db.participant.aggregate({ where: { tournamentId: id }, _max: { seed: true } });
       try {
-        await db.participant.create({ data: { ...squad, playerKey, inviteCode, seed: (last._max.seed ?? 0) + 1, tournamentId: id } });
+        await db.participant.create({ data: { name: squad.name, members: squad.members, memberRoles: squad.roles, playerKey, inviteCode, seed: (last._max.seed ?? 0) + 1, tournamentId: id } });
         return joined({ invite: inviteCode, short: Math.max(0, t.teamSize - squad.members.length) });
       } catch (e) {
         if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")) throw e;

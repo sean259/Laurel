@@ -22,6 +22,8 @@ import { OG_IMAGE } from "@/lib/site";
 import { PlayerProvider, type SlimMatch } from "@/components/organisms/PlayerContext";
 import { PlayerLinks } from "@/components/organisms/PlayerLinks";
 import { CheckInPanel } from "@/components/organisms/CheckInPanel";
+import { FinalPlacements } from "@/components/organisms/FinalPlacements";
+import { computePlacements } from "@/lib/placements";
 import { FreeAgents } from "@/components/organisms/FreeAgents";
 import { freeAgents, MAX_SUBS, shortTeams } from "@/lib/squads";
 import { UpNext } from "@/components/organisms/UpNext";
@@ -102,7 +104,7 @@ export default async function TournamentPage({ params }: Props) {
   const squadPlayers = squads ? participants.reduce((n, p) => n + p.members.length, 0) : 0;
   // Squads: teams still short of players, and people signed up without a team.
   const short = squads ? shortTeams(participants, teamSize) : [];
-  const agents = squads && status === "DRAFT" ? freeAgents(players, participants).map((p) => p.name) : [];
+  const agents = squads && status === "DRAFT" ? freeAgents(players, participants).map((p) => ({ name: p.name, role: p.role })) : [];
   const playerCount = teams ? players.length : participants.length;
   const signups = signupState(tournament, playerCount);
   const signupsOpen = signups === "open";
@@ -334,7 +336,7 @@ export default async function TournamentPage({ params }: Props) {
               {participants.length === 0 ? (
                 <EmptyState compact title="No teams have signed up yet" body={canManage ? "Share the sign-up link or add squads in Edit." : undefined} />
               ) : (
-                <TeamGrid teams={participants} canRename={canManage} starters={teamSize} needs={teamSize} />
+                <TeamGrid teams={participants} canRename={canManage} starters={teamSize} needs={teamSize} roles={tournament.roles} />
               )}
               {agents.length > 0 && (
                 <div className="mt-6">
@@ -395,6 +397,7 @@ export default async function TournamentPage({ params }: Props) {
       ) : (
         <>
           <ReportsToConfirm reports={pendingReports} />
+          {status === "COMPLETED" && !hasStandings && <FinalPlacements placements={computePlacements(format, ids, matches)} names={names} />}
           <UpNext matches={matches} names={names} />
           {groups && (
             <section>

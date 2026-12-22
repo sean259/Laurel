@@ -4,11 +4,11 @@ import { freeAgents, parseSquadLine, shortTeams, squadLine, squadsError, teamsFr
 
 describe("squad lines", () => {
   it("round-trips", () => {
-    const s = { name: "Night Owls", members: ["Ana", "Ben", "Cy"] };
+    const s = { name: "Night Owls", members: ["Ana", "Ben", "Cy"], roles: ["", "", ""] };
     expect(parseSquadLine(squadLine(s))).toEqual(s);
   });
   it("trims and drops empty names", () => {
-    expect(parseSquadLine("  Falcons :  A, B ,, C ")).toEqual({ name: "Falcons", members: ["A", "B", "C"] });
+    expect(parseSquadLine("  Falcons :  A, B ,, C ")).toEqual({ name: "Falcons", members: ["A", "B", "C"], roles: ["", "", ""] });
   });
   it("checks roster size, subs, duplicates and team names", () => {
     const ok = { name: "A", members: ["1", "2"] };
@@ -55,5 +55,17 @@ describe("free agents and short teams", () => {
       { name: "Free Agents 3", members: ["d", "e", "f"] },
     ]);
     expect(r.left).toEqual(["g"]);
+  });
+});
+
+describe("roles in squad lines", () => {
+  it("reads and writes 'Player (Role)'", async () => {
+    const { parseSquadLine, squadLine, squadOf, missingRoles } = await import("./squads");
+    const s = parseSquadLine("Night Owls: Ana (Jungler), Ben, Cy (Roamer)");
+    expect(s).toEqual({ name: "Night Owls", members: ["Ana", "Ben", "Cy"], roles: ["Jungler", "", "Roamer"] });
+    expect(squadLine(s)).toBe("Night Owls: Ana (Jungler), Ben, Cy (Roamer)");
+    // Older teams stored without roles still line up.
+    expect(squadOf({ name: "X", members: ["A", "B"], memberRoles: [] }).roles).toEqual(["", ""]);
+    expect(missingRoles(["Gold lane", "Jungler", "Roamer"], ["jungler", ""])).toEqual(["Gold lane", "Roamer"]);
   });
 });

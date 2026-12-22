@@ -1,6 +1,7 @@
 import type { Participant, Player } from "@prisma/client";
 import { Avatar } from "../atoms/Avatar";
 import { EditableName } from "../molecules/EditableName";
+import { missingRoles } from "@/lib/squads";
 
 /** Teams as cards: seed, team name and members. `canRename` adds a rename button (organizer only). */
 export function TeamGrid({
@@ -9,14 +10,17 @@ export function TeamGrid({
   canRename = false,
   starters,
   needs,
+  roles = [],
 }: {
-  teams: Pick<Participant, "id" | "seed" | "name" | "members">[];
+  teams: (Pick<Participant, "id" | "seed" | "name" | "members"> & { memberRoles?: string[] })[];
   showSeeds?: boolean;
   canRename?: boolean;
   /** Squads: players after this many are marked as subs. */
   starters?: number;
   /** Squads before the start: flag teams with fewer players than this. */
   needs?: number;
+  /** The tournament's roles: shown before the start as the ones a short team still lacks. */
+  roles?: string[];
 }) {
   return (
     <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -46,6 +50,7 @@ export function TeamGrid({
                   {m.trim().charAt(0).toUpperCase()}
                 </span>
                 {m}
+                {p.memberRoles?.[i] && <span className="font-normal text-subtle">· {p.memberRoles[i]}</span>}
                 {starters !== undefined && i >= starters && <span className="text-[10px] font-semibold uppercase tracking-wide text-subtle">sub</span>}
               </li>
             ))}
@@ -56,6 +61,11 @@ export function TeamGrid({
                 </li>
               ))}
           </ul>
+          {needs !== undefined && roles.length > 0 && p.members.length < needs && missingRoles(roles, p.memberRoles ?? []).length > 0 && (
+            <p className="mt-2 text-xs text-muted">
+              Looking for: <span className="font-medium text-ink">{missingRoles(roles, p.memberRoles ?? []).join(", ")}</span>
+            </p>
+          )}
         </li>
       ))}
     </ol>

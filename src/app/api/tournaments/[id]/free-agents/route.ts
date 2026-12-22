@@ -36,8 +36,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       return NextResponse.json({ error: `That would go past your limit of ${t.maxEntries} teams. Raise the spot limit first.` }, { status: 409 });
     }
     const top = t.participants.at(-1)?.seed ?? 0;
+    const roleOf = new Map(agents.map((a) => [a.name, a.role ?? ""]));
     await db.participant.createMany({
-      data: teams.map((s, i) => ({ name: s.name, members: s.members, inviteCode: newInviteCode(), seed: top + i + 1, tournamentId: id })),
+      data: teams.map((s, i) => ({
+        name: s.name,
+        members: s.members,
+        memberRoles: s.members.map((m) => roleOf.get(m) ?? ""),
+        inviteCode: newInviteCode(),
+        seed: top + i + 1,
+        tournamentId: id,
+      })),
     });
     await db.tournament.update({ where: { id }, data: { updatedAt: new Date() } });
     return NextResponse.json({ ok: true, made: teams.length });
@@ -49,7 +57,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const target = t.participants.find((p) => p.name.toLowerCase() === team.toLowerCase());
   if (!target) return NextResponse.json({ error: "That team doesn't exist any more." }, { status: 404 });
   if (target.members.length >= t.teamSize + MAX_SUBS) return NextResponse.json({ error: `${target.name} is full.` }, { status: 409 });
-  await db.participant.update({ where: { id: target.id }, data: { members: { push: agent.name } } });
+  await db.participant.update({
+    where: { id: target.id },
+    data: { members: { push: agent.name }, memberRoles: [...target.members.map((_, i) => target.memberRoles[i] ?? ""), agent.role ?? ""] },
+  });
   await db.tournament.update({ where: { id }, data: { updatedAt: new Date() } });
   return NextResponse.json({ ok: true });
 }

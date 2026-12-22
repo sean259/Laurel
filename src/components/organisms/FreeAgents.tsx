@@ -22,7 +22,7 @@ export function FreeAgents({
   canManage,
 }: {
   tournamentId: string;
-  agents: string[];
+  agents: { name: string; role: string | null }[];
   teams: Team[];
   teamSize: number;
   maxRoster: number;
@@ -107,7 +107,7 @@ export function FreeAgents({
             : "flex flex-wrap gap-2"
         }
       >
-        {agents.map((name) =>
+        {agents.map(({ name, role }) =>
           canManage ? (
             <li
               key={name}
@@ -115,6 +115,7 @@ export function FreeAgents({
             >
               <span className="w-full min-w-0 truncate text-sm font-medium text-ink sm:w-auto sm:flex-1">
                 {name}
+                {role && <span className="ml-1.5 font-normal text-muted">· {role}</span>}
               </span>
               {open.length > 0 ? (
                 <>
@@ -174,6 +175,7 @@ export function FreeAgents({
               className="rounded-full border border-line bg-surface px-3 py-1 text-sm text-ink"
             >
               {name}
+              {role && <span className="ml-1 text-muted">· {role}</span>}
             </li>
           ),
         )}

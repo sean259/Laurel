@@ -7,6 +7,9 @@ const format = z.enum(["SINGLE_ELIMINATION", "DOUBLE_ELIMINATION", "ROUND_ROBIN"
 const groupCount = z.number().int().min(2, "Use at least 2 groups").max(8, "At most 8 groups");
 const advancePerGroup = z.number().int().min(1).max(4, "At most 4 can go through from each group");
 const thirdPlace = z.boolean();
+// Team games: roles players pick from at sign-up.
+const role = z.string().trim().max(20, "Roles can be up to 20 characters");
+const roles = z.array(role.min(1)).max(12, "At most 12 roles");
 const playerName = z.string().trim().min(1, "Enter a name").max(60, "Names can be up to 60 characters");
 export const MAX_ENTRIES = 256;
 // Entries are player names, or for squad tournaments "Team: Player, Player, …" lines (checked by entriesError).
@@ -54,6 +57,7 @@ export const createTournamentSchema = z
     groupCount: groupCount.default(2),
     advancePerGroup: advancePerGroup.default(2),
     thirdPlace: thirdPlace.default(false),
+    roles: roles.default([]),
     registrationOpen: z.boolean().default(false),
     visibility: visibility.default("PUBLIC"),
     // Solo: the bracket entries in seed order. Teams: the pool of players to mix.
@@ -83,6 +87,7 @@ export const updateTournamentSchema = z.object({
   groupCount: groupCount.optional(),
   advancePerGroup: advancePerGroup.optional(),
   thirdPlace: thirdPlace.optional(),
+  roles: roles.optional(),
   registrationOpen: z.boolean().optional(),
   checkInOpen: z.boolean().optional(),
   visibility: visibility.optional(),
@@ -101,10 +106,11 @@ export const joinSchema = z.object({ name: playerName });
  * free agent looking for a team.
  */
 export const joinSquadSchema = z.union([
-  z.object({ team: playerName, members: z.array(playerName).min(1, "Add at least one player").max(MAX_TEAM_SIZE + 2) }),
+  // roles: one per member, in the same order ("" = none)
+  z.object({ team: playerName, members: z.array(playerName).min(1, "Add at least one player").max(MAX_TEAM_SIZE + 2), roles: z.array(role).max(MAX_TEAM_SIZE + 2).optional() }),
   // key: a free agent's own key, so they can move onto the team under the name they signed up with
-  z.object({ invite: z.string().max(20), name: playerName, key: z.string().max(64).optional() }),
-  z.object({ freeAgent: z.literal(true), name: playerName }),
+  z.object({ invite: z.string().max(20), name: playerName, role: role.optional(), key: z.string().max(64).optional() }),
+  z.object({ freeAgent: z.literal(true), name: playerName, role: role.optional() }),
 ]);
 
 export const renameSchema = z.object({ name: playerName });

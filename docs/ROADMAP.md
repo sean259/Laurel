@@ -138,6 +138,8 @@ Browser ──fetch──▶ /api/... route ──Zod validate──▶ Prisma t
 - [x] Double elimination (winners and losers brackets, grand final with bracket reset)
 - [x] Swiss (pairing by record, avoid rematches, Buchholz tiebreak)
 - [ ] Group stage → playoffs (round-robin groups feed a single-elim bracket)
+- [x] Player roles per game (MLBB lanes, basketball positions...), picked at sign-up, shown on rosters and free agents
+- [x] Final placements for finished elimination and groups tournaments (1st, 2nd, 3rd-4th, 5th-8th...)
 - [x] Squads: teams can sign up short-handed and fill up from a team invite link; free agents sign up alone and the organizer places them or makes teams from them; full rosters required to start
 - [x] Groups, then playoffs: round-robin groups (2-8, snake-seeded), top 1-4 of each go to a single-elimination playoff drawn automatically
 - [x] Third-place match for single elimination and playoffs

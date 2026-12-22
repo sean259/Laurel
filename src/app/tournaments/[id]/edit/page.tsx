@@ -4,7 +4,7 @@ import { currentUserId } from "@/lib/access";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { DangerZone } from "@/components/organisms/DangerZone";
 import { TournamentForm } from "@/components/organisms/TournamentForm";
-import { squadLine } from "@/lib/squads";
+import { squadLine, squadOf } from "@/lib/squads";
 import { isSquads } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ export default async function EditTournamentPage({ params }: { params: Promise<{
   const t = await db.tournament.findUnique({
     where: { id },
     include: {
-      participants: { orderBy: { seed: "asc" }, select: { name: true, members: true } },
+      participants: { orderBy: { seed: "asc" }, select: { name: true, members: true, memberRoles: true } },
       players: { orderBy: { createdAt: "asc" }, select: { name: true } },
     },
   });
@@ -47,6 +47,7 @@ export default async function EditTournamentPage({ params }: { params: Promise<{
           groupCount: t.groupCount,
           advancePerGroup: t.advancePerGroup,
           thirdPlace: t.thirdPlace,
+          roles: t.roles,
           finalsBestOf: t.finalsBestOf,
           registrationOpen: t.registrationOpen,
           visibility: t.visibility,
@@ -55,7 +56,7 @@ export default async function EditTournamentPage({ params }: { params: Promise<{
           // Draft squads are edited as "Team: Player, Player" lines; started tournaments only rename.
           participants:
             !started && isSquads(t)
-              ? t.participants.map((p) => squadLine({ name: p.name, members: p.members }))
+              ? t.participants.map((p) => squadLine(squadOf(p)))
               : (!started && t.teamSize > 1 ? t.players : t.participants).map((p) => p.name),
         }}
       />

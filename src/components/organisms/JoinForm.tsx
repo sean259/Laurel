@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Alert } from "../atoms/Alert";
 import { Button, ButtonLink } from "../atoms/Button";
-import { Input } from "../atoms/Input";
+import { Input, Select } from "../atoms/Input";
 import { Spinner } from "../atoms/Spinner";
 import { CopyField } from "../molecules/CopyField";
 import { Field } from "../molecules/Field";
@@ -28,6 +28,7 @@ export function JoinForm({
   squadSize = 0,
   invite,
   canAddTeam = true,
+  roles = [],
 }: {
   tournamentId: string;
   teams: boolean;
@@ -35,12 +36,17 @@ export function JoinForm({
   invite?: InviteTeam;
   /** Squads: false when the team spots are full (people can still join teams or be free agents). */
   canAddTeam?: boolean;
+  /** Squads: roles players can pick (empty = no role pickers). */
+  roles?: string[];
 }) {
   const router = useRouter();
   const squad = squadSize > 0;
   const [mode, setMode] = useState<Mode>(!squad ? "solo" : invite ? "invite" : canAddTeam ? "team" : "agent");
   const [name, setName] = useState("");
   const [members, setMembers] = useState<string[]>(() => Array(squadSize).fill(""));
+  const [memberRoles, setMemberRoles] = useState<string[]>(() => Array(squadSize).fill(""));
+  const [role, setRole] = useState("");
+  const hasRoles = squad && roles.length > 0;
   const filled = members.map((m) => m.trim()).filter(Boolean);
   const canSend = name.trim() !== "" && (mode !== "team" || filled.length >= 1);
   const [busy, setBusy] = useState(false);
@@ -48,13 +54,16 @@ export function JoinForm({
   const [joined, setJoined] = useState<Joined | null>(null);
 
   function body() {
-    if (mode === "team") return { team: name, members: filled };
-    if (mode === "agent") return { freeAgent: true, name };
+    if (mode === "team") {
+      const kept = members.map((m, i) => [m.trim(), memberRoles[i] ?? ""] as const).filter(([m]) => m);
+      return { team: name, members: kept.map(([m]) => m), ...(hasRoles && { roles: kept.map(([, r]) => r) }) };
+    }
+    if (mode === "agent") return { freeAgent: true, name, ...(role && { role }) };
     if (mode === "invite") {
       // A free agent moving onto this team proves it's them with the key saved at sign-up.
       const saved = savedPlayers(tournamentId);
       const mine = saved.find((p) => p.name.toLowerCase() === name.trim().toLowerCase()) ?? saved[0];
-      return { invite: invite!.code, name, ...(mine && { key: mine.key }) };
+      return { invite: invite!.code, name, ...(role && { role }), ...(mine && { key: mine.key }) };
     }
     return { name };
   }
@@ -86,6 +95,8 @@ export function JoinForm({
     setJoined(null);
     setName("");
     setMembers(Array(squadSize).fill(""));
+    setMemberRoles(Array(squadSize).fill(""));
+    setRole("");
   }} />;
 
   return (
@@ -151,13 +162,26 @@ export function JoinForm({
         />
       </Field>
 
+      {hasRoles && (mode === "invite" || mode === "agent") && (
+        <Field label={mode === "agent" ? "Preferred role" : "Your role"} optional>
+          <Select value={role} onChange={(e) => setRole(e.target.value)}>
+            <option value="">{mode === "agent" ? "Any role" : "Not decided"}</option>
+            {roles.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+
       {mode === "team" && (
         <fieldset>
           <legend className="text-sm font-medium text-ink">Players</legend>
           <p className="mt-0.5 text-xs text-subtle">
             {squadSize} players, plus up to {MAX_SUBS} subs. Only know some names? Fill in what you have: you&apos;ll get a team link for the rest to join.
           </p>
-          <ol className="mt-3 grid gap-2 sm:grid-cols-2">
+          <ol className={`mt-3 grid gap-2 ${hasRoles ? "" : "sm:grid-cols-2"}`}>
             {members.map((m, i) => (
               <li key={i} className="flex items-center gap-2">
                 <span aria-hidden className="w-9 shrink-0 text-right text-xs tabular-nums text-subtle">
@@ -172,6 +196,23 @@ export function JoinForm({
                   aria-label={i < squadSize ? `Player ${i + 1}` : `Substitute ${i - squadSize + 1}`}
                   placeholder={i === 0 ? "You, if you're playing" : i < squadSize ? "Optional" : "Sub (optional)"}
                 />
+                {hasRoles && (
+                  <div className="w-40 shrink-0">
+                    <Select
+                      compact
+                      value={memberRoles[i] ?? ""}
+                      onChange={(e) => setMemberRoles(Object.assign([...members.map((_, j) => memberRoles[j] ?? "")], { [i]: e.target.value }))}
+                      aria-label={`Role for player ${i + 1}`}
+                    >
+                      <option value="">Role…</option>
+                      {roles.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                )}
               </li>
             ))}
           </ol>

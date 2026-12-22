@@ -7,21 +7,41 @@
 export const MAX_SUBS = 2;
 const NAME_MAX = 60;
 
-export type Squad = { name: string; members: string[] };
+/** A team and its players. `roles` runs alongside `members` ("" or missing = no role). */
+export type Squad = { name: string; members: string[]; roles?: string[] };
 
-export const squadLine = (s: Squad) => `${s.name}: ${s.members.join(", ")}`;
+export const ROLE_MAX = 20;
+
+/** "Night Owls: Ana (Jungler), Ben, Cy (Roamer)" */
+export const squadLine = (s: Squad) => `${s.name}: ${s.members.map((m, i) => (s.roles?.[i] ? `${m} (${s.roles[i]})` : m)).join(", ")}`;
 
 export function parseSquadLine(line: string): Squad {
   const i = line.indexOf(":");
-  if (i < 0) return { name: line.trim(), members: [] };
-  return {
-    name: line.slice(0, i).trim(),
-    members: line
-      .slice(i + 1)
-      .split(",")
-      .map((m) => m.trim())
-      .filter(Boolean),
-  };
+  if (i < 0) return { name: line.trim(), members: [], roles: [] };
+  const people = line
+    .slice(i + 1)
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean)
+    .map((m) => {
+      // "Ana (Jungler)" → Ana, playing Jungler
+      const role = m.match(/^(.*?)\s*\(([^()]*)\)$/);
+      return role ? { name: role[1].trim(), role: role[2].trim() } : { name: m, role: "" };
+    });
+  return { name: line.slice(0, i).trim(), members: people.map((p) => p.name), roles: people.map((p) => p.role) };
+}
+
+/** Squad from a stored team (memberRoles may be shorter than members for older teams). */
+export const squadOf = (p: { name: string; members: string[]; memberRoles?: string[] }): Squad => ({
+  name: p.name,
+  members: p.members,
+  roles: p.members.map((_, i) => p.memberRoles?.[i] ?? ""),
+});
+
+/** Roles a team doesn't have anyone for yet. */
+export function missingRoles(roles: string[], teamRoles: string[]): string[] {
+  const have = new Set(teamRoles.filter(Boolean).map((r) => r.toLowerCase()));
+  return roles.filter((r) => !have.has(r.toLowerCase()));
 }
 
 /** What's wrong with a squad, or null. */
@@ -31,6 +51,7 @@ export function squadError(s: Squad, teamSize: number): string | null {
   if (s.members.length === 0) return `${s.name}: add at least one player`;
   if (s.members.length > teamSize + MAX_SUBS) return `${s.name}: at most ${teamSize + MAX_SUBS} players (${MAX_SUBS} subs)`;
   if (s.members.some((m) => m.length > NAME_MAX)) return `${s.name}: player names can be up to ${NAME_MAX} characters`;
+  if (s.roles?.some((r) => r.length > ROLE_MAX)) return `${s.name}: roles can be up to ${ROLE_MAX} characters`;
   const lower = s.members.map((m) => m.toLowerCase());
   if (new Set(lower).size !== lower.length) return `${s.name}: the same player is listed twice`;
   return null;

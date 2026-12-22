@@ -39,6 +39,7 @@ type Existing = {
   groupCount: number;
   advancePerGroup: number;
   thirdPlace: boolean;
+  roles: string[];
   registrationOpen: boolean;
   visibility: Visibility;
   started: boolean;
@@ -68,6 +69,8 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
   const [groupCount, setGroupCount] = useState(tournament?.groupCount ?? 2);
   const [advancePerGroup, setAdvancePerGroup] = useState(tournament?.advancePerGroup ?? 2);
   const [thirdPlace, setThirdPlace] = useState(tournament?.thirdPlace ?? false);
+  const [roles, setRoles] = useState((tournament?.roles ?? []).join(", "));
+  const roleList = roles.split(",").map((r) => r.trim()).filter(Boolean);
   const [registrationOpen, setRegistrationOpen] = useState(tournament?.registrationOpen ?? false);
   const [visibility, setVisibility] = useState<Visibility>(tournament?.visibility ?? "PUBLIC");
   const isPrivate = visibility === "PRIVATE";
@@ -90,6 +93,7 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
     setPreset(g);
     setBestOf(g.bestOf);
     setFinalsBestOf(g.finalsBestOf);
+    setRoles((g.roles ?? []).join(", "));
     if (!locked) {
       setTeamSize(g.teamSize);
       setTeamMode(g.teamMode);
@@ -121,6 +125,7 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
       ...(!locked && { format, teamSize, teamMode, groupCount, advancePerGroup, thirdPlace }),
       bestOf,
       finalsBestOf,
+      roles: teamSize > 1 ? roleList : [],
       registrationOpen: signups,
       visibility,
       // Only send the list when it was edited, along with the list it was edited from, so the
@@ -367,6 +372,21 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
             </fieldset>
           )}
 
+          {teams && (
+            <Field
+              label="Player roles"
+              optional
+              hint={
+                roleList.length
+                  ? `Players pick one when they sign up: ${roleList.join(" · ")}. Separate roles with commas.`
+                  : "Positions players can pick when they sign up, separated by commas. Leave empty for no roles."
+              }
+              error={roleList.length > 12 ? "At most 12 roles" : roleList.find((r) => r.length > 20) ? "Roles can be up to 20 characters" : undefined}
+            >
+              <Input value={roles} onChange={(e) => setRoles(e.target.value)} maxLength={300} placeholder="e.g. Gold lane, EXP lane, Mid lane, Jungler, Roamer" />
+            </Field>
+          )}
+
           {locked ? (
             <div>
               <p className="text-sm font-medium text-ink">{teams ? "Team names" : "Player names"}</p>
@@ -398,7 +418,7 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
                   <>
                     Squads{" "}
                     <span className="font-normal text-subtle">
-                      (one per line: <span className="font-mono">Team name: Player, Player, …</span>
+                      (one per line: <span className="font-mono">{roleList.length ? "Team name: Player (Role), Player, …" : "Team name: Player, Player, …"}</span>
                       {signups ? ", optional" : ""})
                     </span>
                   </>

@@ -70,6 +70,8 @@ model Tournament {
   advancePerGroup      Int              @default(2)
   // Single elimination and playoffs: the semifinal losers play for third place
   thirdPlace           Boolean          @default(false)
+  // Team games: player roles to pick from at sign-up (e.g. MLBB lanes); empty = no roles
+  roles                String[]         @default([])
   visibility           Visibility       @default(PUBLIC)
   // Match length: 1 = a single game, 3/5/7 = best-of series (scores are games won).
   // finalsBestOf overrides it for the final (and double-elimination grand final); null = same.
@@ -92,6 +94,8 @@ model Participant {
   seed         Int
   // Team tournaments: the players on this team
   members      String[]   @default([])
+  // Squads: each member's role, by position in members ("" = none picked)
+  memberRoles  String[]   @default([])
   // Solo: SHA-256 of the secret key given to the player at sign-up, so they can report their own scores
   playerKey    String?
   checkedIn    Boolean    @default(false)
@@ -113,6 +117,8 @@ model Player {
   // SHA-256 of the secret key given at sign-up (see Participant.playerKey)
   playerKey    String?
   checkedIn    Boolean    @default(false)
+  // Squads: the role a teammate or free agent picked
+  role         String?
   tournamentId String
   tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   createdAt    DateTime   @default(now())
