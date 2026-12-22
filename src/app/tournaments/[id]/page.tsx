@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { canView, currentUserId } from "@/lib/access";
 import { formatLabel, visibilityLabel } from "@/lib/formats";
-import { computeStandings, findChampion } from "@/lib/standings";
+import { computeStandings, findChampion, findRunnerUp } from "@/lib/standings";
 import { swissRoundCount } from "@/lib/swiss";
 import { teamCount } from "@/lib/teams";
 import { minPlayers } from "@/lib/validation";
@@ -212,13 +212,14 @@ export default async function TournamentPage({ params }: Props) {
       ];
 
   return (
-    <div className="space-y-10">
+    <div className="rise-in space-y-10">
       <TournamentHero
         name={tournament.name}
         status={status}
         facts={facts}
         progress={progress}
         champion={champion ? names[champion] : null}
+        runnerUp={champion ? (names[findRunnerUp(format, ids, matches) ?? ""] ?? null) : null}
         back={canManage ? { href: "/dashboard", label: "My tournaments" } : undefined}
         actions={
           <>

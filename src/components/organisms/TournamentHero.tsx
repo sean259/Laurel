@@ -12,6 +12,7 @@ export function TournamentHero({
   facts,
   progress,
   champion,
+  runnerUp,
   actions,
   back = { href: "/tournaments", label: "All tournaments" },
 }: {
@@ -21,6 +22,8 @@ export function TournamentHero({
   /** 0–1 share of matches played, plus a label. */
   progress?: { value: number; label: string } | null;
   champion?: string | null;
+  /** Second place, shown beside the champion. */
+  runnerUp?: string | null;
   actions?: ReactNode;
   back?: { href: string; label: string };
 }) {
@@ -68,12 +71,22 @@ export function TournamentHero({
       )}
 
       {champion && (
-        <div className="season-shine relative mt-8 flex items-center gap-4 rounded-2xl border border-accent/40 bg-accent/10 px-5 py-4">
-          <LaurelMark className="h-10 w-10 shrink-0 text-accent" />
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-widest text-accent-hover">Champion</p>
-            <p className="font-display text-2xl font-semibold">{champion}</p>
+        <div className="season-shine relative mt-8 flex flex-wrap items-center gap-x-8 gap-y-4 overflow-hidden rounded-2xl border border-accent/40 bg-linear-to-r from-accent/15 via-accent/10 to-transparent px-5 py-5 sm:px-6">
+          <div className="flex items-center gap-4">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-accent/15 ring-1 ring-accent/40">
+              <LaurelMark className="h-9 w-9 text-accent" />
+            </span>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-widest text-accent-hover">Champion</p>
+              <p className="font-display text-3xl font-semibold leading-tight">{champion}</p>
+            </div>
           </div>
+          {runnerUp && (
+            <div className="border-white/15 sm:border-l sm:pl-8">
+              <p className="text-xs font-semibold uppercase tracking-widest text-zinc-400">Runner-up</p>
+              <p className="font-display text-xl font-semibold text-zinc-200">{runnerUp}</p>
+            </div>
+          )}
         </div>
       )}
     </section>

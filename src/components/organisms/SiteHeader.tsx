@@ -42,15 +42,33 @@ export async function SiteHeader() {
 }
 
 export function SiteFooter() {
+  const links = [
+    { href: "/tournaments", label: "Browse tournaments" },
+    { href: "/tournaments/new", label: "Create a tournament" },
+    { href: "/dashboard", label: "My tournaments" },
+  ];
   return (
-    <footer className="border-t border-line py-8">
-      <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-sm text-subtle sm:flex-row">
-        <p className="flex items-center gap-2">
-          <LaurelMark className="h-4 w-4 text-accent-strong" />© {new Date().getFullYear()} Laurel · Where champions are crowned
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <SeasonalSwitch />
-          <ThemePicker />
+    <footer className="border-t border-line py-10">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 text-sm sm:grid-cols-[1fr_auto] sm:items-end">
+        <div>
+          <Link href="/" className="inline-flex items-center gap-2.5 rounded-lg font-display text-lg font-semibold text-ink">
+            <LaurelTile className="h-7 w-7" /> Laurel
+          </Link>
+          <p className="mt-2 max-w-xs text-subtle">Free tournament brackets for any game or sport. Where champions are crowned.</p>
+          <nav aria-label="Footer" className="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+            {links.map((l) => (
+              <Link key={l.href} href={l.href} className="rounded text-muted transition-colors hover:text-ink">
+                {l.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        <div className="flex flex-col items-start gap-3 sm:items-end">
+          <div className="flex flex-wrap items-center gap-2">
+            <SeasonalSwitch />
+            <ThemePicker />
+          </div>
+          <p className="text-xs text-subtle">© {new Date().getFullYear()} Laurel</p>
         </div>
       </div>
     </footer>

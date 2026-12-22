@@ -4,6 +4,7 @@ import type { Match, TournamentFormat } from "@prisma/client";
 import { useEffect, useRef, useState } from "react";
 import { matchBestOf } from "@/lib/series";
 import { Card } from "../atoms/Card";
+import { LaurelMark } from "../atoms/LaurelMark";
 import { SectionHeading } from "../molecules/SectionHeading";
 import { MatchCard } from "./MatchCard";
 
@@ -20,6 +21,9 @@ type Props = {
 };
 
 type Label = (index: number, total: number) => string;
+
+// Round names that get the accent treatment.
+const FINALS = ["Final", "Grand final", "Bracket reset"];
 
 export function Bracket({ matches, names, format, series = { bestOf: 1, finalsBestOf: null }, canManage = false }: Props) {
   const bestOfOf = (m: Match) => matchBestOf({ format, ...series }, m, matches);
@@ -156,7 +160,14 @@ function Rounds({
           const classes = connected ? `${i < columns.length - 1 ? "bk-has-next" : ""} ${i > 0 ? "bk-has-prev" : ""}` : "";
           return (
             <div key={ms[0].round} className={`${i === shown ? "flex" : "hidden"} w-full shrink-0 flex-col sm:flex sm:w-56`}>
-              <h3 className="mb-2 text-xs font-semibold uppercase tracking-widest text-subtle">{title(i)}</h3>
+              <h3
+                className={`mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-widest ${
+                  FINALS.includes(label(i + 1, columns.length)) ? "text-accent-ink" : "text-subtle"
+                }`}
+              >
+                {FINALS.includes(label(i + 1, columns.length)) && <LaurelMark className="h-3.5 w-3.5" />}
+                {title(i)}
+              </h3>
               <div className={`bk-cells ${classes} ${connected ? "" : "justify-start gap-3"}`}>
                 {ms.map((m) => {
                   const card = <MatchCard key={m.id} match={m} names={names} canManage={canManage} bestOf={bestOfOf(m)} />;

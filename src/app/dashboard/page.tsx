@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/molecules/EmptyState";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { SectionHeading } from "@/components/molecules/SectionHeading";
 import { TournamentCard } from "@/components/organisms/TournamentCard";
+import { matchProgress } from "@/lib/progress";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ export default async function DashboardPage() {
     orderBy: { updatedAt: "desc" },
     include: { _count: { select: { participants: true, players: true } } },
   });
+  const progress = await matchProgress(getDb(), tournaments.filter((t) => t.status === "IN_PROGRESS").map((t) => t.id));
 
   const newButton = <ButtonLink href="/tournaments/new">New tournament</ButtonLink>;
 
@@ -62,6 +64,7 @@ export default async function DashboardPage() {
                         tournament={t}
                         players={t.teamSize > 1 ? t._count.players : t._count.participants}
                         mine={false}
+                        progress={progress.get(t.id)}
                       />
                     </li>
                   ))}

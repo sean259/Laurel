@@ -7,6 +7,7 @@ import { Input } from "@/components/atoms/Input";
 import { EmptyState } from "@/components/molecules/EmptyState";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { TournamentCard } from "@/components/organisms/TournamentCard";
+import { matchProgress } from "@/lib/progress";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,7 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
       take: LIMIT,
     }),
   ]);
+  const progress = await matchProgress(db, tournaments.filter((t) => t.status === "IN_PROGRESS").map((t) => t.id));
   const filtered = !!(q || status);
 
   return (
@@ -146,6 +148,7 @@ export default async function TournamentsPage({ searchParams }: { searchParams: 
                   tournament={t}
                   players={t.teamSize > 1 ? t._count.players : t._count.participants}
                   mine={!!userId && t.ownerId === userId}
+                  progress={progress.get(t.id)}
                 />
               </li>
             ))}

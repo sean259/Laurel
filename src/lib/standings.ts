@@ -73,6 +73,22 @@ export function computeStandings(participantIds: string[], matches: MatchLike[],
 }
 
 /** The champion of a completed tournament, or null if it isn't finished. */
+/** Second place once the tournament is finished: the final's loser, or second in the standings. */
+export function findRunnerUp(format: Format, participantIds: string[], matches: MatchLike[]): string | null {
+  const champion = findChampion(format, participantIds, matches);
+  if (!champion) return null;
+  const loserOf = (m: MatchLike | undefined) =>
+    m && m.winnerId ? ([m.participant1Id, m.participant2Id].find((p) => p && p !== m.winnerId) ?? null) : null;
+  switch (format) {
+    case "SINGLE_ELIMINATION":
+      return loserOf(matches.find((m) => m.bracket === "WINNERS" && !m.nextMatchId));
+    case "DOUBLE_ELIMINATION":
+      return loserOf(matches.filter((m) => m.bracket === "GRAND_FINAL").sort((a, b) => b.round - a.round)[0]);
+    default:
+      return computeStandings(participantIds, matches, format)[1]?.participantId ?? null;
+  }
+}
+
 export function findChampion(format: Format, participantIds: string[], matches: MatchLike[]): string | null {
   if (matches.length === 0 || matches.some((m) => m.status !== "COMPLETED")) return null;
   switch (format) {
