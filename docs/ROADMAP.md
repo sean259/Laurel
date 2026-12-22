@@ -138,6 +138,9 @@ Browser ──fetch──▶ /api/... route ──Zod validate──▶ Prisma t
 - [x] Double elimination (winners and losers brackets, grand final with bracket reset)
 - [x] Swiss (pairing by record, avoid rematches, Buchholz tiebreak)
 - [ ] Group stage → playoffs (round-robin groups feed a single-elim bracket)
+- [x] Rules and prizes on the tournament and sign-up pages; prizes beside final placements
+- [x] Run it again: copy a tournament into a new draft, with or without its players
+- [x] Share results: final placements picture (download or share), shown for every format
 - [x] Player roles per game (MLBB lanes, basketball positions...), picked at sign-up, shown on rosters and free agents
 - [x] Final placements for finished elimination and groups tournaments (1st, 2nd, 3rd-4th, 5th-8th...)
 - [x] Squads: teams can sign up short-handed and fill up from a team invite link; free agents sign up alone and the organizer places them or makes teams from them; full rosters required to start

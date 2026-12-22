@@ -9,7 +9,8 @@ import { BEST_OF_OPTIONS, bestOfLabel } from "@/lib/series";
 import { GAMES, findGame, presetSummary, type GamePreset } from "@/lib/games";
 import { MAX_SUBS } from "@/lib/squads";
 import { teamCount } from "@/lib/teams";
-import { MAX_ENTRIES, MAX_TEAM_SIZE, entriesError, minEntries, type TeamMode } from "@/lib/validation";
+import { MAX_ENTRIES, MAX_PRIZES, MAX_TEAM_SIZE, PRIZE_MAX, RULES_MAX, entriesError, minEntries, type TeamMode } from "@/lib/validation";
+import { ordinal as placeLabel } from "@/lib/ordinal";
 import { Alert } from "../atoms/Alert";
 import { Button } from "../atoms/Button";
 import { Card } from "../atoms/Card";
@@ -40,6 +41,8 @@ type Existing = {
   advancePerGroup: number;
   thirdPlace: boolean;
   roles: string[];
+  rules: string;
+  prizes: string[];
   registrationOpen: boolean;
   visibility: Visibility;
   started: boolean;
@@ -71,6 +74,12 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
   const [thirdPlace, setThirdPlace] = useState(tournament?.thirdPlace ?? false);
   const [roles, setRoles] = useState((tournament?.roles ?? []).join(", "));
   const roleList = roles.split(",").map((r) => r.trim()).filter(Boolean);
+  const [rules, setRules] = useState(tournament?.rules ?? "");
+  const [prizes, setPrizes] = useState<string[]>(() => {
+    const p = [...(tournament?.prizes ?? [])];
+    while (p.length < 3) p.push("");
+    return p;
+  });
   const [registrationOpen, setRegistrationOpen] = useState(tournament?.registrationOpen ?? false);
   const [visibility, setVisibility] = useState<Visibility>(tournament?.visibility ?? "PUBLIC");
   const isPrivate = visibility === "PRIVATE";
@@ -126,6 +135,8 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
       bestOf,
       finalsBestOf,
       roles: teamSize > 1 ? roleList : [],
+      rules: rules.trim(),
+      prizes: prizes.map((p) => p.trim()),
       registrationOpen: signups,
       visibility,
       // Only send the list when it was edited, along with the list it was edited from, so the
@@ -458,7 +469,44 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
           )}
         </Step>
 
-        <Step n={4} title="Who can see it">
+        <Step n={4} title="Rules and prizes">
+          <p className="-mt-2 text-sm text-muted">Optional. Shown on the tournament page, and prizes also on the sign-up page.</p>
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-ink">
+              Prizes <span className="font-normal text-subtle">(optional)</span>
+            </legend>
+            <ol className="space-y-2">
+              {prizes.map((p, i) => (
+                <li key={i} className="flex items-center gap-3">
+                  <span className="w-10 shrink-0 text-right text-sm font-semibold tabular-nums text-muted">{placeLabel(i + 1)}</span>
+                  <Input
+                    value={p}
+                    onChange={(e) => setPrizes(prizes.map((x, j) => (j === i ? e.target.value : x)))}
+                    maxLength={PRIZE_MAX}
+                    placeholder={["e.g. ₱3,000 + trophy", "e.g. ₱1,000", "e.g. Medals"][i] ?? "Prize"}
+                    aria-label={`Prize for ${placeLabel(i + 1)} place`}
+                  />
+                </li>
+              ))}
+            </ol>
+            {prizes.length < MAX_PRIZES && (
+              <button type="button" onClick={() => setPrizes([...prizes, ""])} className="mt-2 text-sm font-medium text-accent-ink hover:underline">
+                + Add a prize for {placeLabel(prizes.length + 1)}
+              </button>
+            )}
+          </fieldset>
+          <Field label="Rules" optional hint="Anything players should know: match rules, map or court, schedule, conduct, who to contact." error={rules.length > RULES_MAX ? `Rules can be up to ${RULES_MAX} characters` : undefined}>
+            <Textarea
+              value={rules}
+              onChange={(e) => setRules(e.target.value)}
+              rows={5}
+              maxLength={RULES_MAX}
+              placeholder={"e.g.\n• Check in 15 minutes before your match\n• Draft pick, no duplicate heroes\n• Disputes: message the organizer"}
+            />
+          </Field>
+        </Step>
+
+        <Step n={5} title="Who can see it">
           <fieldset>
             <legend className="sr-only">Visibility</legend>
             <div className="grid gap-3 sm:grid-cols-3">

@@ -23,6 +23,10 @@ import { PlayerProvider, type SlimMatch } from "@/components/organisms/PlayerCon
 import { PlayerLinks } from "@/components/organisms/PlayerLinks";
 import { CheckInPanel } from "@/components/organisms/CheckInPanel";
 import { FinalPlacements } from "@/components/organisms/FinalPlacements";
+import { DownloadResultsButton } from "@/components/molecules/DownloadResultsButton";
+import { siteOrigin } from "@/lib/origin";
+import { RulesAndPrizes } from "@/components/organisms/RulesAndPrizes";
+import { RunAgainButton } from "@/components/molecules/RunAgainButton";
 import { computePlacements } from "@/lib/placements";
 import { FreeAgents } from "@/components/organisms/FreeAgents";
 import { freeAgents, MAX_SUBS, shortTeams } from "@/lib/squads";
@@ -111,6 +115,7 @@ export default async function TournamentPage({ params }: Props) {
   const needed = minPlayers(teamSize);
   const canStart = participants.length >= 2;
   const ids = participants.map((p) => p.id);
+  const placements = status === "COMPLETED" ? computePlacements(format, ids, matches) : [];
   const names = Object.fromEntries(participants.map((p) => [p.id, p.name]));
   const champion = status === "COMPLETED" ? findChampion(format, ids, matches) : null;
   const hasStandings = format === "ROUND_ROBIN" || format === "SWISS";
@@ -271,6 +276,7 @@ export default async function TournamentPage({ params }: Props) {
           <>
             {/* Private tournaments can only be opened by the organizer, so there's nothing to share. */}
             {tournament.visibility !== "PRIVATE" && <ShareButton title={tournament.name} variant="inverse" />}
+            {canManage && <RunAgainButton id={tournament.id} hasEntries={participants.length + players.length > 0} />}
             {canManage && (
               <ButtonLink href={`/tournaments/${tournament.id}/edit`} variant="inverse">
                 Edit
@@ -325,6 +331,7 @@ export default async function TournamentPage({ params }: Props) {
               </ButtonLink>
             </Card>
           )}
+          <RulesAndPrizes rules={tournament.rules} prizes={tournament.prizes} />
 
           {squads ? (
             <section>
@@ -397,7 +404,30 @@ export default async function TournamentPage({ params }: Props) {
       ) : (
         <>
           <ReportsToConfirm reports={pendingReports} />
-          {status === "COMPLETED" && !hasStandings && <FinalPlacements placements={computePlacements(format, ids, matches)} names={names} />}
+          {status === "COMPLETED" && (
+            <FinalPlacements
+              placements={placements}
+              names={names}
+              prizes={tournament.prizes}
+              action={
+                <div className="flex gap-2">
+                  <DownloadResultsButton
+                    card={{
+                      name: tournament.name,
+                      details: [tournament.game, formatLabel(format)].filter(Boolean).join(" · "),
+                      finishedAt: tournament.updatedAt.toISOString(),
+                      rows: placements.map((p) => ({ label: p.label, place: p.from, names: p.participantIds.map((pid) => names[pid] ?? "?"), prize: tournament.prizes[p.from - 1] || null })),
+                      url: `${await siteOrigin()}/tournaments/${tournament.id}`,
+                      shareable: tournament.visibility !== "PRIVATE",
+                    }}
+                  />
+                  <ButtonLink href={`/tournaments/${tournament.id}/results`} variant="secondary" size="sm">
+                    Share
+                  </ButtonLink>
+                </div>
+              }
+            />
+          )}
           <UpNext matches={matches} names={names} />
           {groups && (
             <section>
@@ -439,6 +469,7 @@ export default async function TournamentPage({ params }: Props) {
               <p className="mt-3 text-sm text-subtle">Tip: click a finished match to correct or undo its result.</p>
             )}
           </div>
+          <RulesAndPrizes rules={tournament.rules} prizes={tournament.prizes} />
           {teamGame && (
             <section>
               <SectionHeading title="Teams" count={participants.length} />

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { siteOrigin } from "@/lib/origin";
 import { notFound } from "next/navigation";
 import { LaurelMark } from "@/components/atoms/LaurelMark";
 import { LocalTime } from "@/components/molecules/LocalTime";
@@ -28,9 +28,7 @@ export default async function PosterPage({ params }: Props) {
   });
   if (!t || t.visibility === "PRIVATE") notFound();
 
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  const origin = `${h.get("x-forwarded-proto") ?? (host?.startsWith("localhost") ? "http" : "https")}://${host}`;
+  const origin = await siteOrigin();
   const pool = t.teamSize > 1 && !isSquads(t);
   const open = signupState(t, pool ? t._count.players : t._count.participants) === "open";
   const url = `${origin}/tournaments/${t.id}${open ? "/join" : ""}`;

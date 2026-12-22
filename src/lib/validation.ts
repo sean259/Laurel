@@ -10,6 +10,19 @@ const thirdPlace = z.boolean();
 // Team games: roles players pick from at sign-up.
 const role = z.string().trim().max(20, "Roles can be up to 20 characters");
 const roles = z.array(role.min(1)).max(12, "At most 12 roles");
+export const RULES_MAX = 3000;
+export const PRIZE_MAX = 60;
+export const MAX_PRIZES = 8;
+const rules = z.string().trim().max(RULES_MAX, `Rules can be up to ${RULES_MAX} characters`);
+// Prizes by place; empty places in the middle are kept, trailing ones dropped.
+const prizes = z
+  .array(z.string().trim().max(PRIZE_MAX, `Prizes can be up to ${PRIZE_MAX} characters`))
+  .max(MAX_PRIZES, `At most ${MAX_PRIZES} prizes`)
+  .transform((list) => {
+    const out = [...list];
+    while (out.length && !out[out.length - 1]) out.pop();
+    return out;
+  });
 const playerName = z.string().trim().min(1, "Enter a name").max(60, "Names can be up to 60 characters");
 export const MAX_ENTRIES = 256;
 // Entries are player names, or for squad tournaments "Team: Player, Player, …" lines (checked by entriesError).
@@ -58,6 +71,8 @@ export const createTournamentSchema = z
     advancePerGroup: advancePerGroup.default(2),
     thirdPlace: thirdPlace.default(false),
     roles: roles.default([]),
+    rules: rules.optional(),
+    prizes: prizes.default([]),
     registrationOpen: z.boolean().default(false),
     visibility: visibility.default("PUBLIC"),
     // Solo: the bracket entries in seed order. Teams: the pool of players to mix.
@@ -88,6 +103,8 @@ export const updateTournamentSchema = z.object({
   advancePerGroup: advancePerGroup.optional(),
   thirdPlace: thirdPlace.optional(),
   roles: roles.optional(),
+  rules: rules.nullable().optional(), // "" or null clears them
+  prizes: prizes.optional(),
   registrationOpen: z.boolean().optional(),
   checkInOpen: z.boolean().optional(),
   visibility: visibility.optional(),

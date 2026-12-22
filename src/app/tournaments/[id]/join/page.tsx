@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ordinal } from "@/lib/ordinal";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db";
@@ -75,6 +77,25 @@ export default async function JoinPage({ params, searchParams }: Props) {
               </>
             )}
           </p>
+          {t.prizes.some(Boolean) && (
+            <p className="mt-3 inline-flex flex-wrap justify-center gap-x-3 gap-y-1 rounded-xl bg-accent-tint px-3 py-2 text-sm text-accent-tint-ink">
+              <span className="font-semibold">Prizes</span>
+              {t.prizes.map((prize, i) =>
+                prize ? (
+                  <span key={i}>
+                    <span className="font-medium">{ordinal(i + 1)}</span> {prize}
+                  </span>
+                ) : null,
+              )}
+            </p>
+          )}
+          {t.rules && (
+            <p className="mt-2 text-xs">
+              <Link href={`/tournaments/${t.id}#rules`} className="font-medium text-accent-ink underline underline-offset-2">
+                Read the rules
+              </Link>
+            </p>
+          )}
         </>
       }
     >

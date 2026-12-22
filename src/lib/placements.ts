@@ -1,6 +1,7 @@
 import type { EngineMatch, Format } from "./engine";
 import { groupTables } from "./groups";
 import { computeStandings } from "./standings";
+import { ordinal } from "./ordinal";
 
 /** One finishing place: "1st", or a shared range like "5th–8th" for everyone out in the same round. */
 export type Placement = { from: number; to: number; label: string; participantIds: string[] };
@@ -10,10 +11,6 @@ type MatchLike = Pick<
   "participant1Id" | "participant2Id" | "score1" | "score2" | "winnerId" | "status" | "bye" | "bracket" | "round" | "nextMatchId" | "group"
 >;
 
-const ordinal = (n: number) => {
-  const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
-  return `${n}${s}`;
-};
 const loserOf = (m: MatchLike) => (m.winnerId ? ([m.participant1Id, m.participant2Id].find((p) => p && p !== m.winnerId) ?? null) : null);
 
 /** Turns ordered groups of participants (best first; a group shares its place) into placements. */

@@ -72,6 +72,9 @@ model Tournament {
   thirdPlace           Boolean          @default(false)
   // Team games: player roles to pick from at sign-up (e.g. MLBB lanes); empty = no roles
   roles                String[]         @default([])
+  // Shown on the tournament page: free-text rules, and prizes by place (index 0 = 1st; "" = none)
+  rules                String?
+  prizes               String[]         @default([])
   visibility           Visibility       @default(PUBLIC)
   // Match length: 1 = a single game, 3/5/7 = best-of series (scores are games won).
   // finalsBestOf overrides it for the final (and double-elimination grand final); null = same.

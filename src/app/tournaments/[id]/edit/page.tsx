@@ -48,6 +48,8 @@ export default async function EditTournamentPage({ params }: { params: Promise<{
           advancePerGroup: t.advancePerGroup,
           thirdPlace: t.thirdPlace,
           roles: t.roles,
+          rules: t.rules ?? "",
+          prizes: t.prizes,
           finalsBestOf: t.finalsBestOf,
           registrationOpen: t.registrationOpen,
           visibility: t.visibility,
