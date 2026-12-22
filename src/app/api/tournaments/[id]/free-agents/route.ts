@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { denyUnlessOwner } from "@/lib/access";
+import { denyUnlessOrganizer } from "@/lib/access";
 import { getDb } from "@/lib/db";
 import { newInviteCode } from "@/lib/player-key";
 import { freeAgents, MAX_SUBS, teamsFromAgents } from "@/lib/squads";
@@ -16,7 +16,7 @@ const schema = z.union([
 /** Organizer, squads, before the start: place free agents into teams. */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const denied = await denyUnlessOwner({ tournamentId: id });
+  const denied = await denyUnlessOrganizer({ tournamentId: id });
   if (denied) return denied;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });
@@ -68,7 +68,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 /** Organizer: remove a free agent's sign-up. */
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const denied = await denyUnlessOwner({ tournamentId: id });
+  const denied = await denyUnlessOrganizer({ tournamentId: id });
   if (denied) return denied;
   const parsed = z.object({ name: z.string().trim().min(1).max(60) }).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });

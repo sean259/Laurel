@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { denyUnlessOwner } from "@/lib/access";
+import { denyUnlessOrganizer } from "@/lib/access";
 import { getDb } from "@/lib/db";
 
 const schema = z.object({
@@ -11,7 +11,7 @@ const schema = z.object({
 // Organizer: set or clear when and where a match is played.
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const denied = await denyUnlessOwner({ matchId: id });
+  const denied = await denyUnlessOrganizer({ matchId: id });
   if (denied) return denied;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });

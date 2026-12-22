@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { denyUnlessOwner } from "@/lib/access";
+import { denyUnlessOrganizer } from "@/lib/access";
 import { runMatchChange } from "@/lib/persist";
 import { EngineError } from "@/lib/engine";
 import { submitScore } from "@/lib/report";
@@ -9,7 +9,7 @@ import { reportScoreSchema } from "@/lib/validation";
 // Report a score for a ready match, or correct the score of a finished one.
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const denied = await denyUnlessOwner({ matchId: id });
+  const denied = await denyUnlessOrganizer({ matchId: id });
   if (denied) return denied;
   const parsed = reportScoreSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

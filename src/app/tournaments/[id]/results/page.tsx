@@ -3,7 +3,7 @@ import Link from "next/link";
 import { siteOrigin } from "@/lib/origin";
 import { notFound } from "next/navigation";
 import { ShareResults, type ResultRow } from "@/components/organisms/ShareResults";
-import { canView, currentUserId } from "@/lib/access";
+import { canView, currentAccount, roleIn } from "@/lib/access";
 import { getDb } from "@/lib/db";
 import { formatLabel } from "@/lib/formats";
 import { computePlacements } from "@/lib/placements";
@@ -14,8 +14,8 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const t = await getDb().tournament.findUnique({ where: { id }, select: { name: true, visibility: true, ownerId: true } });
-  if (!t || !canView(t, await currentUserId())) return { title: "Tournament not found" };
+  const t = await getDb().tournament.findUnique({ where: { id }, select: { id: true, name: true, visibility: true, ownerId: true } });
+  if (!t || !canView(t, t.visibility === "PRIVATE" ? await roleIn(t, await currentAccount()) : null)) return { title: "Tournament not found" };
   return { title: `Results · ${t.name}`, robots: t.visibility === "PUBLIC" ? undefined : { index: false, follow: false } };
 }
 
@@ -30,7 +30,7 @@ export default async function ResultsPage({ params }: Props) {
       matches: { orderBy: [{ round: "asc" }, { position: "asc" }] },
     },
   });
-  if (!t || !canView(t, await currentUserId())) notFound();
+  if (!t || !canView(t, t.visibility === "PRIVATE" ? await roleIn(t, await currentAccount()) : null)) notFound();
 
   const back = (
     <Link href={`/tournaments/${t.id}`} className="text-sm font-medium text-muted hover:text-ink">

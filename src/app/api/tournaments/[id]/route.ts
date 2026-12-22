@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
+import { promoteWaitlist } from "@/lib/waitlist";
 import { PRIVATE_SIGNUPS_ERROR, entriesError, isSquads, updateTournamentSchema } from "@/lib/validation";
 import { parseSquadLine, squadLine, squadOf } from "@/lib/squads";
-import { denyUnlessOwner } from "@/lib/access";
+import { denyUnlessOrganizer, denyUnlessOwner } from "@/lib/access";
+
+/** What co-organizers may change from the tournament page (sign-ups and check-in); the rest is the owner's. */
+const HELPER_FIELDS = new Set(["registrationOpen", "checkInOpen", "maxEntries", "registrationClosesAt"]);
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -13,9 +17,11 @@ const sameList = (a: string[], b: string[]) => a.length === b.length && a.every(
 export async function PATCH(req: Request, { params }: Ctx) {
   const db = getDb();
   const { id } = await params;
-  const denied = await denyUnlessOwner({ tournamentId: id });
+  const body = await req.json().catch(() => null);
+  const helperOnly = body && typeof body === "object" && Object.keys(body).every((k) => HELPER_FIELDS.has(k));
+  const denied = helperOnly ? await denyUnlessOrganizer({ tournamentId: id }) : await denyUnlessOwner({ tournamentId: id });
   if (denied) return denied;
-  const parsed = updateTournamentSchema.safeParse(await req.json().catch(() => null));
+  const parsed = updateTournamentSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
@@ -169,6 +175,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
     }
   });
 
+  // Removing entries or raising the limit can open spots: fill them from the waitlist.
+  if (draft) await promoteWaitlist(db, id);
   return NextResponse.json({ ok: true });
 }
 

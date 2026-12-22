@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { TournamentStatus } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
-import { currentUserId } from "@/lib/access";
+import { currentAccount } from "@/lib/access";
 import { ButtonLink } from "@/components/atoms/Button";
 import { EmptyState } from "@/components/molecules/EmptyState";
 import { PageHeader } from "@/components/molecules/PageHeader";
@@ -24,21 +24,39 @@ const GROUPS: { status: TournamentStatus; title: string }[] = [
 
 /** Every tournament the signed-in user organizes, including unlisted and private ones. */
 export default async function DashboardPage() {
-  const userId = await currentUserId();
-  if (!userId) redirect("/sign-in?next=/dashboard");
+  const account = await currentAccount();
+  if (!account) redirect("/sign-in?next=/dashboard");
 
-  const tournaments = await getDb().tournament.findMany({
-    where: { ownerId: userId },
-    orderBy: { updatedAt: "desc" },
-    include: { _count: { select: { participants: true, players: true } } },
-  });
-  const progress = await matchProgress(getDb(), tournaments.filter((t) => t.status === "IN_PROGRESS").map((t) => t.id));
+  const include = { _count: { select: { participants: true, players: true } } } as const;
+  const [tournaments, helping] = await Promise.all([
+    getDb().tournament.findMany({ where: { ownerId: account.id }, orderBy: { updatedAt: "desc" }, include }),
+    // Tournaments someone else added this account to as a co-organizer.
+    account.email
+      ? getDb().tournament.findMany({ where: { helpers: { some: { email: account.email } }, NOT: { ownerId: account.id } }, orderBy: { updatedAt: "desc" }, include })
+      : Promise.resolve([]),
+  ]);
+  const progress = await matchProgress(getDb(), [...tournaments, ...helping].filter((t) => t.status === "IN_PROGRESS").map((t) => t.id));
+  const count = (t: (typeof tournaments)[number]) => (t.teamSize > 1 && t.teamMode !== "SQUADS" ? t._count.players : t._count.participants);
+  const unit = (t: (typeof tournaments)[number]) => (t.teamSize > 1 && t.teamMode === "SQUADS" ? "team" : "player") as "team" | "player";
 
   const newButton = <ButtonLink href="/tournaments/new">New tournament</ButtonLink>;
 
   return (
     <div>
       <PageHeader title="My tournaments" description="Everything you organize, including unlisted and private ones." actions={newButton} />
+
+      {helping.length > 0 && (
+        <section className="mb-10">
+          <SectionHeading title="Helping with" count={helping.length} description="Tournaments you co-organize: you can run them (scores, check-in, sign-ups), and the owner keeps the settings." />
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {helping.map((t) => (
+              <li key={t.id}>
+                <TournamentCard tournament={t} players={count(t)} unit={unit(t)} mine={false} progress={progress.get(t.id)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {tournaments.length === 0 ? (
         <EmptyState

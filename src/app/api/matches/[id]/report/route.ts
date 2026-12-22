@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { denyUnlessOwner } from "@/lib/access";
+import { denyUnlessOrganizer } from "@/lib/access";
 import { getDb } from "@/lib/db";
 import { identify } from "@/lib/player-key";
 import { clientIp, isRateLimited, tooManyRequests } from "@/lib/rate-limit";
@@ -56,7 +56,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 // Organizer: reject a reported result (the players can send a new one).
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const denied = await denyUnlessOwner({ matchId: id });
+  const denied = await denyUnlessOrganizer({ matchId: id });
   if (denied) return denied;
   await getDb().match.update({
     where: { id },

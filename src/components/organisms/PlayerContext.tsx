@@ -17,6 +17,8 @@ export type Me = {
   /** Squads before the start: the team's invite code (team members), or a free agent on no team. */
   invite?: string;
   freeAgent?: boolean;
+  /** Before the start: their place on the waitlist (1 = next in). */
+  waitlisted?: number;
 };
 
 /** What "My matches" needs of each match (kept small: it's sent to the browser). */
@@ -133,7 +135,9 @@ export function PlayerProvider({
           {players.map((p) => (
             <div key={p.key}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-display text-lg font-semibold text-ink">You&apos;re playing as {p.name}</h2>
+                <h2 className="font-display text-lg font-semibold text-ink">
+                  {p.waitlisted ? <>{p.name}: #{p.waitlisted} on the waitlist</> : <>You&apos;re playing as {p.name}</>}
+                </h2>
                 <button type="button" onClick={() => forget(p.key)} className="rounded text-xs font-medium text-muted hover:text-ink">
                   Not you? Forget on this device
                 </button>
@@ -145,7 +149,7 @@ export function PlayerProvider({
                   <CopyField value={teamLink(tournamentId, p.invite)} label="Team invite link" />
                 </div>
               )}
-              {!started && checkInOpen && !p.freeAgent && (
+              {!started && checkInOpen && !p.freeAgent && !p.waitlisted && (
                 <div
                   className={`mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 ${
                     p.checkedIn ? "bg-success-soft" : "bg-accent-soft ring-1 ring-accent/30"
@@ -175,7 +179,11 @@ export function PlayerProvider({
                 <p className="mt-1 text-sm text-muted">
                   {started
                     ? "You're not in a team in the bracket."
-                    : p.freeAgent
+                    : p.waitlisted
+                      ? p.waitlisted === 1
+                        ? "You're next in line. If a spot opens before the start, you move in automatically."
+                        : `${p.waitlisted - 1} ahead of you. If spots open before the start, people move in automatically, in the order they joined.`
+                      : p.freeAgent
                       ? "You're a free agent. The organizer will put you on a team before the start, or a captain can send you their team link."
                       : "Once the tournament starts, your matches show up here and you can report your own results."}
                 </p>

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { denyUnlessOwner } from "@/lib/access";
+import { denyUnlessOrganizer } from "@/lib/access";
 import { getDb } from "@/lib/db";
 import { newPlayerKey } from "@/lib/player-key";
 import { renameSchema } from "@/lib/validation";
@@ -10,7 +10,7 @@ import { renameSchema } from "@/lib/validation";
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const denied = await denyUnlessOwner({ tournamentId: id });
+  const denied = await denyUnlessOrganizer({ tournamentId: id });
   if (denied) return denied;
   const parsed = renameSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid input" }, { status: 400 });

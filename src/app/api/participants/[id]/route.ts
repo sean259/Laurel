@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { denyUnlessOwner } from "@/lib/access";
+import { denyUnlessOrganizer } from "@/lib/access";
 import { renameSchema } from "@/lib/validation";
 
 // Rename one bracket entry (a team or a solo player). Allowed at any stage: matches refer to
@@ -8,7 +8,7 @@ import { renameSchema } from "@/lib/validation";
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const db = getDb();
   const { id } = await params;
-  const denied = await denyUnlessOwner({ participantId: id });
+  const denied = await denyUnlessOrganizer({ participantId: id });
   if (denied) return denied;
   const parsed = renameSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

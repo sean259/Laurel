@@ -46,7 +46,8 @@ export default async function JoinPage({ params, searchParams }: Props) {
       : null;
   const badInvite = squads && code !== undefined && !inviteTeam;
   // Squads: full spots only stop new teams; people can still join a team or be free agents.
-  const open = state === "open" || (squads && state === "full");
+  // Full: new sign-ups join the waitlist (squads can also still join teams or be free agents).
+  const open = state === "open" || state === "full";
 
   return (
     <CenteredPanel
@@ -113,7 +114,7 @@ export default async function JoinPage({ params, searchParams }: Props) {
           tournamentId={t.id}
           teams={teams}
           squadSize={squads ? t.teamSize : 0}
-          canAddTeam={state === "open"}
+          full={state === "full"}
           roles={squads ? t.roles : []}
           invite={inviteTeam && code ? { code, name: inviteTeam.name, have: inviteTeam.members.length } : undefined}
         />

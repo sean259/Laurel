@@ -15,7 +15,7 @@ import { MAX_SUBS } from "@/lib/squads";
 export type InviteTeam = { code: string; name: string; have: number };
 
 type Mode = "solo" | "team" | "agent" | "invite";
-type Joined = { name: string; key: string | null; mode: Mode; invite?: string; short?: number };
+type Joined = { name: string; key: string | null; mode: Mode; invite?: string; short?: number; waitlisted?: number };
 
 /**
  * Sign up for a tournament. Solo and random teams: your name. Squads (squadSize > 0): sign up a
@@ -29,6 +29,7 @@ export function JoinForm({
   invite,
   canAddTeam = true,
   roles = [],
+  full = false,
 }: {
   tournamentId: string;
   teams: boolean;
@@ -38,6 +39,8 @@ export function JoinForm({
   canAddTeam?: boolean;
   /** Squads: roles players can pick (empty = no role pickers). */
   roles?: string[];
+  /** Every spot is taken: new entries (players, or teams for squads) join the waitlist. */
+  full?: boolean;
 }) {
   const router = useRouter();
   const squad = squadSize > 0;
@@ -80,9 +83,9 @@ export function JoinForm({
       });
       if (!res.ok) return setError((await res.json().catch(() => ({}))).error ?? "Could not sign up");
       // The key for reporting results: remembered in this browser, and shown as a link.
-      const data = (await res.json().catch(() => ({}))) as { key?: string; invite?: string; short?: number };
+      const data = (await res.json().catch(() => ({}))) as { key?: string; invite?: string; short?: number; waitlisted?: number };
       if (data.key) savePlayer(tournamentId, { name: name.trim(), key: data.key });
-      setJoined({ name: name.trim(), key: data.key ?? null, mode, invite: data.invite, short: data.short });
+      setJoined({ name: name.trim(), key: data.key ?? null, mode, invite: data.invite, short: data.short, waitlisted: data.waitlisted });
       router.refresh();
     } catch {
       setError("Couldn't reach the server. Check your connection and try again.");
@@ -130,6 +133,12 @@ export function JoinForm({
       )}
       {squad && !canAddTeam && mode !== "invite" && (
         <p className="text-xs text-muted">All team spots are taken, but you can still sign up as a free agent to fill a team that&apos;s short.</p>
+      )}
+      {full && (mode === "solo" || mode === "team") && (
+        <p className="rounded-xl bg-surface-sunken px-4 py-3 text-sm text-muted">
+          <span className="font-medium text-ink">All spots are taken.</span> Sign up to join the waitlist: if a spot opens, the next {squad ? "team" : "person"} in
+          line moves in automatically.{squad && " You can also sign up as a free agent to fill a team that's short."}
+        </p>
       )}
 
       {mode === "invite" && invite && (
@@ -229,7 +238,9 @@ export function JoinForm({
         {busy && <Spinner />}
         {busy
           ? "Signing up…"
-          : mode === "team"
+          : full && (mode === "solo" || mode === "team")
+            ? "Join the waitlist"
+            : mode === "team"
             ? filled.length < squadSize && filled.length > 0
               ? `Sign up with ${filled.length} of ${squadSize} players`
               : "Sign up our team"
@@ -245,6 +256,7 @@ export function JoinForm({
 
 function Success({ tournamentId, joined, teams, team, onAgain }: { tournamentId: string; joined: Joined; teams: boolean; team?: string; onAgain: () => void }) {
   const { mode } = joined;
+  if (joined.waitlisted) return <Waitlisted tournamentId={tournamentId} joined={joined} onAgain={onAgain} />;
   const title = mode === "team" ? `${joined.name} is in!` : mode === "invite" ? `You're on ${team}!` : mode === "agent" ? "You're on the free agent list" : `You're in, ${joined.name}!`;
   const body =
     mode === "team"
@@ -292,6 +304,31 @@ function Success({ tournamentId, joined, teams, team, onAgain }: { tournamentId:
             {mode === "team" ? "Sign up another team" : "Sign up someone else"}
           </Button>
         )}
+      </div>
+    </div>
+  );
+}
+
+function Waitlisted({ tournamentId, joined, onAgain }: { tournamentId: string; joined: Joined; onAgain: () => void }) {
+  return (
+    <div role="status" className="text-center">
+      <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-accent-tint font-display text-lg font-semibold text-accent-tint-ink">#{joined.waitlisted}</div>
+      <p className="mt-4 font-display text-2xl font-semibold text-ink">{joined.mode === "team" ? `${joined.name} is` : "You're"} #{joined.waitlisted} on the waitlist</p>
+      <p className="mt-2 text-muted">
+        If a spot opens before the start, the next in line moves in automatically. Check the tournament page to see your place.
+      </p>
+      {joined.key && (
+        <div className="mt-6 rounded-2xl border border-line bg-canvas p-4 text-left">
+          <p className="text-sm font-medium text-ink">Your personal link</p>
+          <p className="mb-3 mt-1 text-sm text-muted">This browser remembers you. Save this link to check your place (and play, once you&apos;re in) from another device.</p>
+          <CopyField value={playerLink(tournamentId, joined.key)} label={`Personal link for ${joined.name}`} />
+        </div>
+      )}
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <ButtonLink href={`/tournaments/${tournamentId}`}>View tournament</ButtonLink>
+        <Button variant="secondary" onClick={onAgain}>
+          Sign up someone else
+        </Button>
       </div>
     </div>
   );

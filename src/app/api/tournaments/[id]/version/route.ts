@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { canView, currentUserId } from "@/lib/access";
+import { canView, currentAccount, roleIn } from "@/lib/access";
 import { getDb } from "@/lib/db";
 import { tournamentVersion } from "@/lib/version";
 
@@ -8,7 +8,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   const v = await tournamentVersion(getDb(), id);
   // Only private tournaments need the (slower) sign-in check.
-  const visible = v && (v.visibility !== "PRIVATE" || canView(v, await currentUserId()));
+  const visible = v && (v.visibility !== "PRIVATE" || canView(v, await roleIn({ id, ownerId: v.ownerId }, await currentAccount())));
   if (!v || !visible) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json({ version: v.version }, { headers: { "Cache-Control": "no-store" } });
 }

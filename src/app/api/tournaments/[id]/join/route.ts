@@ -43,6 +43,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   // (the captain) holds it.
   const { key, hash: playerKey } = await newPlayerKey();
   const joined = (extra: Record<string, unknown> = {}) => NextResponse.json({ ok: true, key, ...extra }, { status: 201 });
+  // Spots are full: new entries go on the waitlist and move in, oldest first, when a spot opens.
+  const waiting = await db.waitlistEntry.findMany({ where: { tournamentId: id }, select: { name: true, members: true } });
+  const waitingNames = new Set(waiting.flatMap((w) => [w.name, ...w.members]).map((n) => n.toLowerCase()));
+  const waitlist = async (entry: { name: string; members?: string[]; memberRoles?: string[] }) => {
+    await db.waitlistEntry.create({ data: { ...entry, playerKey, tournamentId: id } });
+    await db.tournament.update({ where: { id }, data: { updatedAt: new Date() } });
+    return joined({ waitlisted: waiting.length + 1 });
+  };
 
   if (squads) {
     const sq = joinSquadSchema.safeParse(body);
@@ -56,13 +64,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (unknown) return NextResponse.json({ error: `“${unknown}” isn't one of this tournament's roles.` }, { status: 400 });
     // Spot limits count teams, so a full tournament still lets people join a team or wait as free
     // agents (who can fill teams that are short).
-    if (state !== "open" && !(state === "full" && !("team" in data))) return closed();
+    if (state !== "open" && state !== "full") return closed();
 
     const [others, singles] = await Promise.all([
       db.participant.findMany({ where: { tournamentId: id }, select: { id: true, name: true, members: true, memberRoles: true, inviteCode: true } }),
       db.player.findMany({ where: { tournamentId: id }, select: { name: true } }),
     ]);
-    const taken = new Set([...others.flatMap((o) => o.members), ...singles.map((p) => p.name)].map((n) => n.toLowerCase()));
+    const taken = new Set([...others.flatMap((o) => o.members), ...singles.map((p) => p.name), ...waitingNames].map((n) => n.toLowerCase()));
     const nameTaken = (n: string) =>
       NextResponse.json({ error: `“${n}” has already signed up, on a team or as a free agent. Try adding a last initial.` }, { status: 409 });
     // Joins change rosters without changing counts; bump updatedAt so open pages refresh.
@@ -100,7 +108,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const squad = { name: data.team, members: data.members, roles: data.members.map((_, i) => fixRole(data.roles?.[i])) };
     const problem = squadError(squad, t.teamSize);
     if (problem) return NextResponse.json({ error: problem }, { status: 400 });
-    if (others.some((o) => o.name.toLowerCase() === squad.name.toLowerCase())) {
+    if (others.some((o) => o.name.toLowerCase() === squad.name.toLowerCase()) || waiting.some((w) => w.name.toLowerCase() === squad.name.toLowerCase())) {
       return NextResponse.json({ error: `A team called “${squad.name}” has already signed up. Pick another name.` }, { status: 409 });
     }
     const clash = squad.members.find((m) => taken.has(m.toLowerCase()));
@@ -111,6 +119,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         { status: 409 },
       );
     }
+    if (state === "full") return waitlist({ name: squad.name, members: squad.members, memberRoles: squad.roles });
     const inviteCode = newInviteCode();
     for (let attempt = 0; attempt < 5; attempt++) {
       const last = await db.participant.aggregate({ where: { tournamentId: id }, _max: { seed: true } });
@@ -124,7 +133,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: "Lots of teams are signing up right now. Try again." }, { status: 503 });
   }
 
-  if (state !== "open") return closed();
+  if (state !== "open" && state !== "full") return closed();
 
   const parsed = joinSchema.safeParse(body);
   if (!parsed.success) {
@@ -134,7 +143,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   const where = { tournamentId: id, name: { equals: name, mode: "insensitive" as const } };
   const taken = teams ? await db.player.count({ where }) : await db.participant.count({ where });
-  if (taken) return NextResponse.json({ error: `“${name}” has already signed up. Try adding a last initial.` }, { status: 409 });
+  if (taken || waitingNames.has(name.toLowerCase())) return NextResponse.json({ error: `“${name}” has already signed up. Try adding a last initial.` }, { status: 409 });
+  if (state === "full") return waitlist({ name });
 
   if (teams) {
     // New player: any teams already mixed no longer include everyone, so they're cleared to re-mix.

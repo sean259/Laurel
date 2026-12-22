@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { currentUserId } from "@/lib/access";
+import { denyUnlessOrganizer } from "@/lib/access";
 import { getDb } from "@/lib/db";
 import { hashKey, identify, KEY_PATTERN } from "@/lib/player-key";
 import { clientIp, isRateLimited, tooManyRequests } from "@/lib/rate-limit";
@@ -42,9 +42,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
     if (count === 0) return NextResponse.json({ error: "Unknown player" }, { status: 403 });
   } else {
-    const userId = await currentUserId();
-    if (!userId) return NextResponse.json({ error: "Sign in to do that" }, { status: 401 });
-    if (t.ownerId !== userId) return NextResponse.json({ error: "Only the organizer can manage this tournament" }, { status: 403 });
+    const denied = await denyUnlessOrganizer({ tournamentId: id });
+    if (denied) return denied;
     const where = { tournamentId: id, name: { equals: parsed.data.name, mode: "insensitive" as const } };
     count = (pool ? await db.player.updateMany({ where, data: { checkedIn } }) : await db.participant.updateMany({ where, data: { checkedIn } })).count;
     if (count === 0) return NextResponse.json({ error: "No one with that name" }, { status: 404 });

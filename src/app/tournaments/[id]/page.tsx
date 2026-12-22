@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db";
-import { canView, currentUserId } from "@/lib/access";
+import { canView, currentAccount, roleIn } from "@/lib/access";
 import { formatLabel, visibilityLabel } from "@/lib/formats";
 import { computeStandings, findChampion, findRunnerUp, findThirdPlace } from "@/lib/standings";
 import { groupName, groupTables } from "@/lib/groups";
@@ -26,6 +26,9 @@ import { FinalPlacements } from "@/components/organisms/FinalPlacements";
 import { DownloadResultsButton } from "@/components/molecules/DownloadResultsButton";
 import { siteOrigin } from "@/lib/origin";
 import { RulesAndPrizes } from "@/components/organisms/RulesAndPrizes";
+import { Announcement } from "@/components/organisms/Announcement";
+import { Waitlist } from "@/components/organisms/Waitlist";
+import { Helpers } from "@/components/organisms/Helpers";
 import { RunAgainButton } from "@/components/molecules/RunAgainButton";
 import { computePlacements } from "@/lib/placements";
 import { FreeAgents } from "@/components/organisms/FreeAgents";
@@ -49,6 +52,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const t = await getDb().tournament.findUnique({
     where: { id },
     select: {
+      id: true,
       name: true,
       visibility: true,
       ownerId: true,
@@ -60,7 +64,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       _count: { select: { players: true, participants: true } },
     },
   });
-  if (!t || !canView(t, await currentUserId())) return { title: "Tournament not found" };
+  if (!t || !canView(t, t.visibility === "PRIVATE" ? await roleIn(t, await currentAccount()) : null)) return { title: "Tournament not found" };
   // The line under the title in link previews, e.g. "Live · Single elimination · Basketball · 2v2 · 10 players".
   const squadMode = t.teamSize > 1 && t.teamMode === "SQUADS";
   const count = t.teamSize > 1 && !squadMode ? t._count.players : t._count.participants;
@@ -93,12 +97,16 @@ export default async function TournamentPage({ params }: Props) {
       participants: { orderBy: { seed: "asc" }, omit: { playerKey: true } },
       matches: { orderBy: [{ round: "asc" }, { position: "asc" }] },
       players: { orderBy: { createdAt: "asc" }, omit: { playerKey: true } },
+      waitlist: { orderBy: { createdAt: "asc" }, select: { id: true, name: true, members: true } },
+      helpers: { orderBy: { createdAt: "asc" }, select: { email: true } },
     },
   });
   if (!tournament) notFound();
-  const userId = await currentUserId();
-  if (!canView(tournament, userId)) notFound(); // private: don't reveal that it exists
-  const canManage = tournament.ownerId !== null && tournament.ownerId === userId;
+  const role = await roleIn(tournament, await currentAccount());
+  if (!canView(tournament, role)) notFound(); // private: don't reveal that it exists
+  // Owner and co-organizers run the event; settings, deleting and helpers stay with the owner.
+  const canManage = role !== null;
+  const isOwner = role === "owner";
 
   const { format, matches, status, teamSize, players, participants } = tournament;
   const teamGame = teamSize > 1;
@@ -276,8 +284,13 @@ export default async function TournamentPage({ params }: Props) {
           <>
             {/* Private tournaments can only be opened by the organizer, so there's nothing to share. */}
             {tournament.visibility !== "PRIVATE" && <ShareButton title={tournament.name} variant="inverse" />}
-            {canManage && <RunAgainButton id={tournament.id} hasEntries={participants.length + players.length > 0} />}
-            {canManage && (
+            {isOwner && <RunAgainButton id={tournament.id} hasEntries={participants.length + players.length > 0} />}
+            {role === "helper" && (
+              <span className="inline-flex h-10 items-center rounded-full border border-white/25 px-4 text-sm font-medium text-white/85" title="The owner added you to help run this tournament">
+                Co-organizer
+              </span>
+            )}
+            {isOwner && (
               <ButtonLink href={`/tournaments/${tournament.id}/edit`} variant="inverse">
                 Edit
               </ButtonLink>
@@ -287,6 +300,10 @@ export default async function TournamentPage({ params }: Props) {
       />
 
       {/* Players who signed up here are recognized (organizers enter scores directly). */}
+      {(tournament.announcement || canManage) && (
+        <Announcement tournamentId={tournament.id} text={tournament.announcement} at={tournament.announcementAt?.toISOString() ?? null} canManage={canManage} />
+      )}
+
       <PlayerProvider tournamentId={tournament.id} started={status !== "DRAFT"} checkInOpen={tournament.checkInOpen} enabled={!canManage && shareable} matches={slimMatches} names={names}>
       {status === "DRAFT" ? (
         <>
@@ -400,6 +417,7 @@ export default async function TournamentPage({ params }: Props) {
               )}
             </section>
           )}
+          <Waitlist tournamentId={tournament.id} entries={tournament.waitlist} squads={squads} canManage={canManage} />
         </>
       ) : (
         <>
@@ -479,6 +497,7 @@ export default async function TournamentPage({ params }: Props) {
         </>
       )}
       {canManage && <PlayerLinks tournamentId={tournament.id} players={linkPlayers} />}
+      {isOwner && <Helpers tournamentId={tournament.id} emails={tournament.helpers.map((h) => h.email)} />}
       </PlayerProvider>
       {live && <LiveRefresh tournamentId={tournament.id} version={live.version} />}
     </div>

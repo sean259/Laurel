@@ -2,21 +2,7 @@ import { medalClass } from "@/lib/medals";
 import { ordinal } from "@/lib/ordinal";
 import { Card } from "../atoms/Card";
 import { SectionHeading } from "../molecules/SectionHeading";
-
-const URL = /(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g;
-
-/** Plain text with web addresses turned into links. */
-function Linkified({ text }: { text: string }) {
-  return text.split(URL).map((part, i) =>
-    i % 2 === 1 ? (
-      <a key={i} href={part} target="_blank" rel="noopener noreferrer nofollow ugc" className="break-all font-medium text-accent-ink underline underline-offset-2">
-        {part}
-      </a>
-    ) : (
-      part
-    ),
-  );
-}
+import { Linkified } from "../molecules/Linkified";
 
 /** What players are playing for and the rules they play by. Renders nothing when neither is set. */
 export function RulesAndPrizes({ rules, prizes }: { rules: string | null; prizes: string[] }) {
