@@ -24,7 +24,10 @@ export function MatchCard({
   names,
   canManage,
   bestOf = 1,
+  rosters,
 }: {
+  /** Team games: each team's players, for picking the match MVP. */
+  rosters?: Record<string, string[]>;
   match: Match;
   names: Record<string, string>;
   canManage: boolean;
@@ -255,6 +258,15 @@ export function MatchCard({
         players
       )}
 
+      {done && !match.bye && rosters && (match.mvp || canManage) && (
+        <MvpStrip
+          matchId={match.id}
+          mvp={match.mvp}
+          canManage={canManage}
+          teams={[match.participant1Id, match.participant2Id].flatMap((pid) => (pid && rosters[pid]?.length ? [{ name: names[pid], players: rosters[pid] }] : []))}
+        />
+      )}
+
       {reported && !(canReport && reporting) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-accent-soft px-3 py-2 text-xs">
           <span className="text-muted">
@@ -417,6 +429,56 @@ export function MatchCard({
           <ErrorText>{error}</ErrorText>
         </div>
       )}
+    </div>
+  );
+}
+
+/** "★ MVP Ana" under a finished team match; organizers pick it from either roster. */
+function MvpStrip({ matchId, mvp, canManage, teams }: { matchId: string; mvp: string | null; canManage: boolean; teams: { name: string; players: string[] }[] }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function save(name: string) {
+    setBusy(true);
+    setError(false);
+    const res = await fetch(`/api/matches/${matchId}/mvp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: name || null }),
+    }).catch(() => null);
+    setBusy(false);
+    if (!res?.ok) setError(true);
+    router.refresh();
+  }
+
+  return (
+    <div className="flex items-center gap-2 border-t border-line px-3 py-1.5 text-xs">
+      <span aria-hidden className="text-amber-500">★</span>
+      <span className="font-semibold uppercase tracking-wide text-muted">MVP</span>
+      {canManage && teams.length > 0 ? (
+        <select
+          value={mvp ?? ""}
+          disabled={busy}
+          onChange={(e) => save(e.target.value)}
+          aria-label="Player of the match"
+          className="min-w-0 flex-1 truncate rounded-md bg-transparent py-0.5 font-medium text-ink outline-none hover:bg-surface-sunken focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <option value="">{mvp ? "No MVP" : "Pick the player of the match…"}</option>
+          {teams.map((t) => (
+            <optgroup key={t.name} label={t.name}>
+              {t.players.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      ) : (
+        <span className="truncate font-medium text-ink">{mvp}</span>
+      )}
+      {error && <span className="text-danger">Not saved</span>}
     </div>
   );
 }

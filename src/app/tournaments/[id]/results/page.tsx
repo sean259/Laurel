@@ -1,3 +1,4 @@
+import { mvpLine } from "@/lib/mvp";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { siteOrigin } from "@/lib/origin";
@@ -27,7 +28,7 @@ export default async function ResultsPage({ params }: Props) {
   const t = await db.tournament.findUnique({
     where: { id },
     include: {
-      participants: { orderBy: { seed: "asc" }, select: { id: true, name: true } },
+      participants: { orderBy: { seed: "asc" }, select: { id: true, name: true, members: true } },
       matches: { orderBy: [{ round: "asc" }, { position: "asc" }] },
     },
   });
@@ -68,6 +69,7 @@ export default async function ResultsPage({ params }: Props) {
         url={`${origin}/tournaments/${t.id}`}
         shareable={t.visibility !== "PRIVATE"}
         hue={findAccent(t.accent)?.h}
+        mvp={t.teamSize > 1 ? mvpLine(t.matches, t.participants) : null}
       />
     </div>
   );

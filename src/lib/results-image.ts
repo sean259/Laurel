@@ -16,6 +16,8 @@ export type ResultsCard = {
   shareable: boolean;
   /** The tournament's color as an OKLCH hue (lib/accents.ts); default red. */
   hue?: number;
+  /** "Finals MVP: Ana" (lib/mvp.ts), shown in the champion card. */
+  mvp?: string | null;
 };
 
 export const W = 1080;
@@ -134,7 +136,7 @@ async function draw(canvas: HTMLCanvasElement, p: ResultsCard) {
   // Champion card.
   const [first, ...rest] = p.rows;
   if (first) {
-    const cardH = first.prize ? 230 : 196;
+    const cardH = 196 + (first.prize ? 34 : 0) + (p.mvp ? 40 : 0);
     pill(ctx, PAD, y, inner, cardH, 32);
     const card = ctx.createLinearGradient(0, y, 0, y + cardH);
     card.addColorStop(0, "rgba(245,184,46,0.20)");
@@ -160,7 +162,12 @@ async function draw(canvas: HTMLCanvasElement, p: ResultsCard) {
     if (first.prize) {
       ctx.font = `600 26px ${sans}`;
       ctx.fillStyle = "#fcd34d";
-      ctx.fillText(fit(ctx, first.prize, inner - 80), W / 2, y + cardH - 30);
+      ctx.fillText(fit(ctx, first.prize, inner - 80), W / 2, y + cardH - 30 - (p.mvp ? 40 : 0));
+    }
+    if (p.mvp) {
+      ctx.font = `600 25px ${sans}`;
+      ctx.fillStyle = "#e4e4e7";
+      ctx.fillText(fit(ctx, `★  ${p.mvp}`, inner - 80), W / 2, y + cardH - 30);
     }
     y += cardH + 28;
   }

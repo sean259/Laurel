@@ -46,6 +46,9 @@ import { ReportsToConfirm, type PendingReport } from "@/components/organisms/Rep
 import { SetupChecklist, type SetupStep } from "@/components/organisms/SetupChecklist";
 import { Standings } from "@/components/organisms/Standings";
 import { TournamentHero } from "@/components/organisms/TournamentHero";
+import { OrganizerTabs, type OrganizerTab } from "@/components/organisms/OrganizerTabs";
+import { MvpBoard } from "@/components/organisms/MvpBoard";
+import { finalsMvp, mvpLine, mvpTable } from "@/lib/mvp";
 
 export const dynamic = "force-dynamic";
 
@@ -294,6 +297,303 @@ export default async function TournamentPage({ params }: Props) {
         },
       ];
 
+  // The page's sections, built once: organizers see them in tabs, everyone else as one page.
+  const announcement = (tournament.announcement || canManage) && (
+    <Announcement tournamentId={tournament.id} text={tournament.announcement} at={tournament.announcementAt?.toISOString() ?? null} canManage={canManage} />
+  );
+  const rules = <RulesAndPrizes rules={tournament.rules} prizes={tournament.prizes} entryFee={status === "DRAFT" ? tournament.entryFee : null} />;
+  const waitlist = <Waitlist tournamentId={tournament.id} entries={tournament.waitlist} squads={squads} canManage={canManage} />;
+  const fees = canManage && tournament.entryFee && (
+    <EntryFees tournamentId={tournament.id} fee={tournament.entryFee} entries={feeEntries} unit={teams || !squads ? "player" : "team"} />
+  );
+  const rosters = teamGame ? Object.fromEntries(participants.map((p) => [p.id, p.members])) : undefined;
+  const mvps = teamGame && status !== "DRAFT" ? <MvpBoard rows={mvpTable(matches, participants)} finals={finalsMvp(matches)} /> : null;
+
+  const joinCard = !canManage && signupsOpen && (
+    <Card tone="accent" className="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 className="font-display text-xl font-semibold text-ink">Sign-ups are open</h2>
+        <p className="mt-1 text-sm text-muted">
+          {squads ? "Sign up your team, or join as a free agent if you don’t have one." : "Add your name to play in this tournament."}
+          {tournament.maxEntries !== null && ` ${tournament.maxEntries - playerCount} of ${tournament.maxEntries} spots left.`}
+          {tournament.registrationClosesAt && (
+            <>
+              {" "}
+              Closes <LocalTime iso={tournament.registrationClosesAt.toISOString()} />.
+            </>
+          )}
+        </p>
+      </div>
+      <ButtonLink href={`/tournaments/${tournament.id}/join`} variant="accent">
+        Join tournament
+      </ButtonLink>
+    </Card>
+  );
+
+  // Before the start: who's in.
+  const entries = squads ? (
+    <section>
+      <SectionHeading
+        title="Teams"
+        count={participants.length}
+        description={participants.length > 0 ? `Squads of ${teamSize}. Numbers are seeds, in sign-up order.${canManage ? " Use the pencil to rename a team." : ""}` : undefined}
+      />
+      {participants.length === 0 ? (
+        <EmptyState compact title="No teams have signed up yet" body={canManage ? "Share the sign-up link or add squads in Edit." : undefined} />
+      ) : (
+        <Seeding tournamentId={tournament.id} canManage={canManage} entries={participants.map((p) => ({ id: p.id, name: p.name, detail: plural(p.members.length, "player") }))}>
+          <TeamGrid teams={participants} canRename={canManage} starters={teamSize} needs={teamSize} roles={tournament.roles} />
+        </Seeding>
+      )}
+      {agents.length > 0 && (
+        <div className="mt-6">
+          <FreeAgents
+            tournamentId={tournament.id}
+            agents={agents}
+            teams={participants.map((p) => ({ name: p.name, have: p.members.length }))}
+            teamSize={teamSize}
+            maxRoster={teamSize + MAX_SUBS}
+            canManage={canManage}
+          />
+        </div>
+      )}
+    </section>
+  ) : teams ? (
+    <>
+      <section>
+        <SectionHeading
+          title="Teams"
+          count={mixed ? participants.length : undefined}
+          description={
+            mixed
+              ? `Random teams of ${teamSize}${tournament.roles.length ? ", balanced by role" : ""}. Numbers are seeds.${canManage ? " Use the pencil to rename a team." : ""}`
+              : players.length < needed
+                ? `Teams appear here once there are at least ${needed} players and they're mixed.`
+                : canManage
+                  ? "Mix the players to make teams."
+                  : "The organizer hasn’t mixed the teams yet."
+          }
+          actions={canManage && mixed && <ActionButton url={`/api/tournaments/${tournament.id}/teams`} label="Re-mix teams" busyLabel="Mixing…" variant="secondary" />}
+        />
+        {mixed && (
+          <Seeding tournamentId={tournament.id} canManage={canManage} entries={participants.map((p) => ({ id: p.id, name: p.name, detail: p.members.join(", ") }))}>
+            <TeamGrid teams={participants} canRename={canManage} />
+          </Seeding>
+        )}
+      </section>
+      <section>
+        <SectionHeading title="Players" count={players.length} />
+        {players.length === 0 ? (
+          <EmptyState compact title="No one has signed up yet" body={canManage ? "Share the sign-up link or add names in Edit." : undefined} />
+        ) : (
+          <PlayerPool players={players} />
+        )}
+      </section>
+    </>
+  ) : (
+    <section>
+      <SectionHeading title="Players" count={participants.length} description={participants.length > 0 ? "Numbers are seeds." : undefined} />
+      {participants.length === 0 ? (
+        <EmptyState compact title="No one has signed up yet" body={canManage ? "Share the sign-up link or add names in Edit." : undefined} />
+      ) : (
+        <Seeding tournamentId={tournament.id} canManage={canManage} entries={participants.map((p) => ({ id: p.id, name: p.name }))}>
+          <SeedList entries={participants} />
+        </Seeding>
+      )}
+    </section>
+  );
+
+  // After the start.
+  const placementsCard = status === "COMPLETED" && (
+    <FinalPlacements
+      placements={placements}
+      names={names}
+      prizes={tournament.prizes}
+      action={
+        <div className="flex gap-2">
+          <DownloadResultsButton
+            card={{
+              name: tournament.name,
+              details: [tournament.game, formatLabel(format)].filter(Boolean).join(" · "),
+              finishedAt: tournament.updatedAt.toISOString(),
+              rows: placements.map((p) => ({ label: p.label, place: p.from, names: p.participantIds.map((pid) => names[pid] ?? "?"), prize: tournament.prizes[p.from - 1] || null })),
+              url: `${await siteOrigin()}/tournaments/${tournament.id}`,
+              shareable: tournament.visibility !== "PRIVATE",
+              hue: findAccent(tournament.accent)?.h,
+              mvp: teamGame ? mvpLine(matches, participants) : null,
+            }}
+          />
+          <ButtonLink href={`/tournaments/${tournament.id}/results`} variant="secondary" size="sm">
+            Share
+          </ButtonLink>
+        </div>
+      }
+    />
+  );
+  const groupsSection = groups && (
+    <section>
+      <SectionHeading
+        title="Groups"
+        description={`${tournament.advancePerGroup === 1 ? "Each group winner goes" : `The top ${tournament.advancePerGroup} of each group go`} through to the playoffs (marked ↑).`}
+      />
+      <div className="grid gap-6 lg:grid-cols-2">
+        {groupTables(ids, matches).map((t) => (
+          <div key={t.group}>
+            <h3 className="mb-2 font-display text-lg font-semibold text-ink">{groupName(t.group)}</h3>
+            <Standings
+              standings={t.standings}
+              names={names}
+              showBuchholz={false}
+              entryLabel={teamGame ? "Team" : "Player"}
+              advance={tournament.advancePerGroup}
+              caption={`${groupName(t.group)} standings, best first`}
+            />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+  const standingsSection = hasStandings && (
+    <section>
+      <SectionHeading title="Standings" />
+      <Standings standings={computeStandings(ids, matches, format)} names={names} showBuchholz={format === "SWISS"} entryLabel={teamGame ? "Team" : "Player"} />
+    </section>
+  );
+  const bracket = status !== "DRAFT" && (
+    <div>
+      <Bracket matches={matches} names={names} format={format} series={{ bestOf, finalsBestOf }} canManage={canManage} rosters={rosters} />
+      {canManage && played > 0 && (
+        <p className="mt-3 text-sm text-subtle">
+          Tip: click a finished match to correct or undo its result.{teamGame ? " Pick each match’s MVP under the score." : ""}
+        </p>
+      )}
+    </div>
+  );
+  const startedEntries = teamGame ? (
+    <section>
+      <SectionHeading title="Teams" count={participants.length} />
+      <TeamGrid teams={participants} showSeeds={false} canRename={canManage} starters={squads ? teamSize : undefined} />
+    </section>
+  ) : (
+    <section>
+      <SectionHeading title="Players" count={participants.length} description="Numbers are seeds." />
+      <SeedList entries={participants} />
+    </section>
+  );
+
+  // Organizer-only.
+  const settings = canManage && (
+    <>
+      <Card className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="font-display text-xl font-semibold text-ink">Tournament settings</h2>
+          <p className="mt-1 text-sm text-muted">
+            {isOwner
+              ? "Name, format, match length, sign-up limits, rules, prizes, banner, color and visibility."
+              : "Only the owner can change the settings. As a co-organizer you can run sign-ups, check-in and results."}
+          </p>
+        </div>
+        {isOwner && editLink("Edit settings")}
+      </Card>
+      {shareable && <PlayerLinks tournamentId={tournament.id} players={linkPlayers} />}
+      {isOwner && <Helpers tournamentId={tournament.id} emails={tournament.helpers.map((h) => h.email)} />}
+    </>
+  );
+
+  const organizerTabs: OrganizerTab[] =
+    status === "DRAFT"
+      ? [
+          {
+            id: "overview",
+            label: "Overview",
+            content: (
+              <>
+                <div className="grid items-start gap-6 lg:grid-cols-2">
+                  <SetupChecklist steps={steps} />
+                  <RegistrationPanel
+                    tournamentId={tournament.id}
+                    registrationOpen={tournament.registrationOpen}
+                    state={signups}
+                    count={playerCount}
+                    maxEntries={tournament.maxEntries}
+                    closesAt={tournament.registrationClosesAt?.toISOString() ?? null}
+                    teams={teams}
+                    isPrivate={tournament.visibility === "PRIVATE"}
+                  />
+                </div>
+                {rules}
+              </>
+            ),
+          },
+          {
+            id: "players",
+            label: squads ? "Teams" : "Players",
+            badge: unpaid,
+            badgeLabel: "unpaid",
+            content: (
+              <>
+                <CheckInPanel
+                  tournamentId={tournament.id}
+                  open={tournament.checkInOpen}
+                  unit={teams ? "player" : teamGame ? "team" : "player"}
+                  entries={(teams ? players : participants).map((p) => ({ name: p.name, checkedIn: p.checkedIn }))}
+                />
+                {entries}
+                {waitlist}
+                {fees}
+              </>
+            ),
+          },
+          { id: "settings", label: "Settings", content: settings },
+        ]
+      : [
+          {
+            id: "overview",
+            label: "Overview",
+            content: (
+              <>
+                {placementsCard}
+                <UpNext matches={matches} names={names} />
+                {mvps}
+                {rules}
+                {status === "IN_PROGRESS" && (
+                  <p className="text-sm text-muted">
+                    Enter scores in the{" "}
+                    <a href="#bracket" className="font-medium text-accent-ink underline-offset-2 hover:underline">
+                      {hasStandings ? "Matches" : "Bracket"}
+                    </a>{" "}
+                    tab.
+                  </p>
+                )}
+              </>
+            ),
+          },
+          {
+            id: "bracket",
+            label: hasStandings ? "Matches" : "Bracket",
+            content: (
+              <>
+                {groupsSection}
+                {standingsSection}
+                {bracket}
+              </>
+            ),
+          },
+          {
+            id: "players",
+            label: teamGame ? "Teams" : "Players",
+            badge: unpaid,
+            badgeLabel: "unpaid",
+            content: (
+              <>
+                {startedEntries}
+                {fees}
+              </>
+            ),
+          },
+          { id: "settings", label: "Settings", content: settings },
+        ];
+
   return (
     <div className="rise-in space-y-10" data-accent={findAccent(tournament.accent) ? "" : undefined} style={accentStyle(tournament.accent)}>
       <TournamentHero
@@ -325,217 +625,35 @@ export default async function TournamentPage({ params }: Props) {
         }
       />
 
+      {announcement}
+
       {/* Players who signed up here are recognized (organizers enter scores directly). */}
-      {(tournament.announcement || canManage) && (
-        <Announcement tournamentId={tournament.id} text={tournament.announcement} at={tournament.announcementAt?.toISOString() ?? null} canManage={canManage} />
-      )}
-
       <PlayerProvider tournamentId={tournament.id} started={status !== "DRAFT"} checkInOpen={tournament.checkInOpen} enabled={!canManage && shareable} matches={slimMatches} names={names}>
-      {status === "DRAFT" ? (
-        <>
-          {canManage && (
-            <div className="grid items-start gap-6 lg:grid-cols-2">
-              <SetupChecklist steps={steps} />
-              <RegistrationPanel
-                tournamentId={tournament.id}
-                registrationOpen={tournament.registrationOpen}
-                state={signups}
-                count={playerCount}
-                maxEntries={tournament.maxEntries}
-                closesAt={tournament.registrationClosesAt?.toISOString() ?? null}
-                teams={teams}
-                isPrivate={tournament.visibility === "PRIVATE"}
-              />
-              <CheckInPanel
-                tournamentId={tournament.id}
-                open={tournament.checkInOpen}
-                unit={teams ? "player" : teamGame ? "team" : "player"}
-                entries={(teams ? players : participants).map((p) => ({ name: p.name, checkedIn: p.checkedIn }))}
-              />
-            </div>
-          )}
-          {!canManage && signupsOpen && (
-            <Card tone="accent" className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="font-display text-xl font-semibold text-ink">Sign-ups are open</h2>
-                <p className="mt-1 text-sm text-muted">
-                  {squads ? "Sign up your team, or join as a free agent if you don’t have one." : "Add your name to play in this tournament."}
-                  {tournament.maxEntries !== null && ` ${tournament.maxEntries - playerCount} of ${tournament.maxEntries} spots left.`}
-                  {tournament.registrationClosesAt && (
-                    <>
-                      {" "}
-                      Closes <LocalTime iso={tournament.registrationClosesAt.toISOString()} />.
-                    </>
-                  )}
-                </p>
-              </div>
-              <ButtonLink href={`/tournaments/${tournament.id}/join`} variant="accent">
-                Join tournament
-              </ButtonLink>
-            </Card>
-          )}
-          <RulesAndPrizes rules={tournament.rules} prizes={tournament.prizes} entryFee={status === "DRAFT" ? tournament.entryFee : null} />
-
-          {squads ? (
-            <section>
-              <SectionHeading
-                title="Teams"
-                count={participants.length}
-                description={participants.length > 0 ? `Squads of ${teamSize}. Numbers are seeds, in sign-up order.${canManage ? " Use the pencil to rename a team." : ""}` : undefined}
-              />
-              {participants.length === 0 ? (
-                <EmptyState compact title="No teams have signed up yet" body={canManage ? "Share the sign-up link or add squads in Edit." : undefined} />
-              ) : (
-                <Seeding tournamentId={tournament.id} canManage={canManage} entries={participants.map((p) => ({ id: p.id, name: p.name, detail: plural(p.members.length, "player") }))}>
-                  <TeamGrid teams={participants} canRename={canManage} starters={teamSize} needs={teamSize} roles={tournament.roles} />
-                </Seeding>
-              )}
-              {agents.length > 0 && (
-                <div className="mt-6">
-                  <FreeAgents
-                    tournamentId={tournament.id}
-                    agents={agents}
-                    teams={participants.map((p) => ({ name: p.name, have: p.members.length }))}
-                    teamSize={teamSize}
-                    maxRoster={teamSize + MAX_SUBS}
-                    canManage={canManage}
-                  />
-                </div>
-              )}
-            </section>
-          ) : teams ? (
-            <>
-              <section>
-                <SectionHeading
-                  title="Teams"
-                  count={mixed ? participants.length : undefined}
-                  description={
-                    mixed
-                      ? `Random teams of ${teamSize}${tournament.roles.length ? ", balanced by role" : ""}. Numbers are seeds.${canManage ? " Use the pencil to rename a team." : ""}`
-                      : players.length < needed
-                        ? `Teams appear here once there are at least ${needed} players and they're mixed.`
-                        : canManage
-                          ? "Mix the players to make teams."
-                          : "The organizer hasn’t mixed the teams yet."
-                  }
-                  actions={
-                    canManage && mixed && (
-                      <ActionButton url={`/api/tournaments/${tournament.id}/teams`} label="Re-mix teams" busyLabel="Mixing…" variant="secondary" />
-                    )
-                  }
-                />
-                {mixed && (
-                  <Seeding tournamentId={tournament.id} canManage={canManage} entries={participants.map((p) => ({ id: p.id, name: p.name, detail: p.members.join(", ") }))}>
-                    <TeamGrid teams={participants} canRename={canManage} />
-                  </Seeding>
-                )}
-              </section>
-              <section>
-                <SectionHeading title="Players" count={players.length} />
-                {players.length === 0 ? (
-                  <EmptyState compact title="No one has signed up yet" body={canManage ? "Share the sign-up link or add names in Edit." : undefined} />
-                ) : (
-                  <PlayerPool players={players} />
-                )}
-              </section>
-            </>
-          ) : (
-            <section>
-              <SectionHeading title="Players" count={participants.length} description={participants.length > 0 ? "Numbers are seeds." : undefined} />
-              {participants.length === 0 ? (
-                <EmptyState compact title="No one has signed up yet" body={canManage ? "Share the sign-up link or add names in Edit." : undefined} />
-              ) : (
-                <Seeding tournamentId={tournament.id} canManage={canManage} entries={participants.map((p) => ({ id: p.id, name: p.name }))}>
-                  <SeedList entries={participants} />
-                </Seeding>
-              )}
-            </section>
-          )}
-          <Waitlist tournamentId={tournament.id} entries={tournament.waitlist} squads={squads} canManage={canManage} />
-        </>
-      ) : (
-        <>
-          <ReportsToConfirm reports={pendingReports} />
-          {status === "COMPLETED" && (
-            <FinalPlacements
-              placements={placements}
-              names={names}
-              prizes={tournament.prizes}
-              action={
-                <div className="flex gap-2">
-                  <DownloadResultsButton
-                    card={{
-                      name: tournament.name,
-                      details: [tournament.game, formatLabel(format)].filter(Boolean).join(" · "),
-                      finishedAt: tournament.updatedAt.toISOString(),
-                      rows: placements.map((p) => ({ label: p.label, place: p.from, names: p.participantIds.map((pid) => names[pid] ?? "?"), prize: tournament.prizes[p.from - 1] || null })),
-                      url: `${await siteOrigin()}/tournaments/${tournament.id}`,
-                      shareable: tournament.visibility !== "PRIVATE",
-                      hue: findAccent(tournament.accent)?.h,
-                    }}
-                  />
-                  <ButtonLink href={`/tournaments/${tournament.id}/results`} variant="secondary" size="sm">
-                    Share
-                  </ButtonLink>
-                </div>
-              }
-            />
-          )}
-          <UpNext matches={matches} names={names} />
-          {groups && (
-            <section>
-              <SectionHeading
-                title="Groups"
-                description={`${tournament.advancePerGroup === 1 ? "Each group winner goes" : `The top ${tournament.advancePerGroup} of each group go`} through to the playoffs (marked ↑).`}
-              />
-              <div className="grid gap-6 lg:grid-cols-2">
-                {groupTables(ids, matches).map((t) => (
-                  <div key={t.group}>
-                    <h3 className="mb-2 font-display text-lg font-semibold text-ink">{groupName(t.group)}</h3>
-                    <Standings
-                      standings={t.standings}
-                      names={names}
-                      showBuchholz={false}
-                      entryLabel={teamGame ? "Team" : "Player"}
-                      advance={tournament.advancePerGroup}
-                      caption={`${groupName(t.group)} standings, best first`}
-                    />
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-          {hasStandings && (
-            <section>
-              <SectionHeading title="Standings" />
-              <Standings
-                standings={computeStandings(ids, matches, format)}
-                names={names}
-                showBuchholz={format === "SWISS"}
-                entryLabel={teamGame ? "Team" : "Player"}
-              />
-            </section>
-          )}
-          <div>
-            <Bracket matches={matches} names={names} format={format} series={{ bestOf, finalsBestOf }} canManage={canManage} />
-            {canManage && played > 0 && (
-              <p className="mt-3 text-sm text-subtle">Tip: click a finished match to correct or undo its result.</p>
-            )}
-          </div>
-          <RulesAndPrizes rules={tournament.rules} prizes={tournament.prizes} />
-          {teamGame && (
-            <section>
-              <SectionHeading title="Teams" count={participants.length} />
-              <TeamGrid teams={participants} showSeeds={false} canRename={canManage} starters={squads ? teamSize : undefined} />
-            </section>
-          )}
-        </>
-      )}
-      {canManage && tournament.entryFee && (
-        <EntryFees tournamentId={tournament.id} fee={tournament.entryFee} entries={feeEntries} unit={teams || !squads ? "player" : "team"} />
-      )}
-      {canManage && <PlayerLinks tournamentId={tournament.id} players={linkPlayers} />}
-      {isOwner && <Helpers tournamentId={tournament.id} emails={tournament.helpers.map((h) => h.email)} />}
+        {canManage ? (
+          <>
+            {/* Things waiting on the organizer stay above the tabs. */}
+            <ReportsToConfirm reports={pendingReports} />
+            <OrganizerTabs tabs={organizerTabs} initial={status === "IN_PROGRESS" ? "bracket" : "overview"} prefixes={{ "match-": "bracket" }} />
+          </>
+        ) : status === "DRAFT" ? (
+          <>
+            {joinCard}
+            {rules}
+            {entries}
+            {waitlist}
+          </>
+        ) : (
+          <>
+            {placementsCard}
+            <UpNext matches={matches} names={names} />
+            {groupsSection}
+            {standingsSection}
+            {bracket}
+            {mvps}
+            {rules}
+            {teamGame && startedEntries}
+          </>
+        )}
       </PlayerProvider>
       {live && <LiveRefresh tournamentId={tournament.id} version={live.version} />}
     </div>

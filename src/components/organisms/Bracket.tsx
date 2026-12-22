@@ -19,6 +19,8 @@ type Props = {
   series?: Series;
   /** Show score entry and correction controls (organizer only). */
   canManage?: boolean;
+  /** Team games: each team's players (for the match MVP). */
+  rosters?: Record<string, string[]>;
 };
 
 type Label = (index: number, total: number) => string;
@@ -26,10 +28,10 @@ type Label = (index: number, total: number) => string;
 // Round names that get the accent treatment.
 const FINALS = ["Final", "Grand final", "Bracket reset"];
 
-export function Bracket({ matches, names, format, series = { bestOf: 1, finalsBestOf: null }, canManage = false }: Props) {
+export function Bracket({ matches, names, format, series = { bestOf: 1, finalsBestOf: null }, canManage = false, rosters }: Props) {
   const bestOfOf = (m: Match) => matchBestOf({ format, ...series }, m, matches);
   const rounds = (ms: Match[], label: Label, connected = false) => (
-    <Rounds canManage={canManage} matches={ms} names={names} label={label} connected={connected} bestOfOf={bestOfOf} />
+    <Rounds canManage={canManage} matches={ms} names={names} label={label} connected={connected} bestOfOf={bestOfOf} rosters={rosters} />
   );
 
   if (format === "DOUBLE_ELIMINATION") {
@@ -115,7 +117,9 @@ function Rounds({
   connected = false,
   canManage,
   bestOfOf,
+  rosters,
 }: {
+  rosters?: Record<string, string[]>;
   matches: Match[];
   names: Record<string, string>;
   label: Label;
@@ -200,7 +204,7 @@ function Rounds({
               </h3>
               <div className={`bk-cells ${classes} ${connected ? "" : "justify-start gap-3"}`}>
                 {ms.map((m) => {
-                  const card = <MatchCard key={m.id} match={m} names={names} canManage={canManage} bestOf={bestOfOf(m)} />;
+                  const card = <MatchCard key={m.id} match={m} names={names} canManage={canManage} bestOf={bestOfOf(m)} rosters={rosters} />;
                   return connected ? (
                     <div key={m.id} className="bk-cell">
                       {card}

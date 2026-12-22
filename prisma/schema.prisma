@@ -172,6 +172,8 @@ model Match {
   reportedBy         String? // the reporting player's name
   reportedAt         DateTime?
   // Optional schedule set by the organizer: when, and where (court, table, lobby or room code)
+  // Team games: the organizer's "player of the match" (a name from either roster)
+  mvp                String?
   scheduledAt        DateTime?
   location           String?
 
