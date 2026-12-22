@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/molecules/EmptyState";
 import { PageHeader } from "@/components/molecules/PageHeader";
 import { SectionHeading } from "@/components/molecules/SectionHeading";
 import { TournamentCard } from "@/components/organisms/TournamentCard";
+import { DeleteTournamentButton } from "@/components/molecules/DeleteTournamentButton";
 import { matchProgress } from "@/lib/progress";
 
 export const dynamic = "force-dynamic";
@@ -59,14 +60,16 @@ export default async function DashboardPage() {
                 <SectionHeading title={title} count={group.length} />
                 <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {group.map((t) => (
-                    <li key={t.id}>
+                    <li key={t.id} className="relative">
                       <TournamentCard
+                        cornerSpace
                         tournament={t}
                         players={t.teamSize > 1 && t.teamMode !== "SQUADS" ? t._count.players : t._count.participants}
                   unit={t.teamSize > 1 && t.teamMode === "SQUADS" ? "team" : "player"}
                         mine={false}
                         progress={progress.get(t.id)}
                       />
+                      <DeleteTournamentButton id={t.id} name={t.name} className="absolute right-3.5 bottom-3.5" />
                     </li>
                   ))}
                 </ul>

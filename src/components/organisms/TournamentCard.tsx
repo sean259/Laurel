@@ -17,6 +17,7 @@ export function TournamentCard({
   mine,
   progress,
   unit = "player",
+  cornerSpace = false,
 }: {
   tournament: Pick<Tournament, "id" | "name" | "game" | "status" | "format" | "teamSize" | "createdAt" | "visibility" | "registrationOpen">;
   players: number;
@@ -25,6 +26,8 @@ export function TournamentCard({
   unit?: "player" | "team";
   /** Matches played so far (shown for live tournaments). */
   progress?: Progress;
+  /** Leave room in the bottom-right corner for a button placed over the card. */
+  cornerSpace?: boolean;
 }) {
   const live = t.status === "IN_PROGRESS" && progress && progress.total > 0;
   const share = live ? Math.round((progress.played / progress.total) * 100) : 0;
@@ -74,7 +77,7 @@ export function TournamentCard({
         )
       )}
 
-      <div className="mt-auto flex flex-wrap items-center gap-2 pt-5 text-xs text-subtle">
+      <div className={`mt-auto flex flex-wrap items-center gap-2 pt-5 text-xs text-subtle ${cornerSpace ? "pr-10" : ""}`}>
         <Badge tone="outline">{formatLabel(t.format)}</Badge>
         {t.teamSize > 1 && <Badge tone="outline">{`${t.teamSize}v${t.teamSize}`}</Badge>}
         {t.visibility !== "PUBLIC" && <Badge tone="neutral">{visibilityLabel(t.visibility)}</Badge>}
