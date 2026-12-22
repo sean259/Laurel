@@ -12,7 +12,7 @@ export function NavLink({ href, exact = false, children }: { href: string; exact
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
+      className={`rounded-full px-2.5 py-1.5 text-sm font-medium transition-colors max-[359px]:px-1.5 max-[359px]:text-[13px] sm:px-3 ${
         active ? "bg-surface-sunken text-ink" : "text-muted hover:text-ink"
       }`}
     >

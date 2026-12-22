@@ -13,13 +13,15 @@ export async function SiteHeader() {
       <nav aria-label="Main" className="mx-auto flex h-16 max-w-6xl items-center gap-1 px-4 sm:gap-3">
         <Link href="/" className="group mr-1 flex items-center gap-2.5 rounded-lg font-display text-xl font-semibold tracking-tight text-ink">
           <LaurelTile />
-          Laurel
+          {/* On phones the tile alone, so the header fits Tournaments and Players. */}
+          <span className="sr-only sm:not-sr-only">Laurel</span>
           {/* The season's emoji (CSS, see globals.css). Hidden on phones, where the header is full. */}
           <span aria-hidden className="season-mark hidden sm:inline" />
         </Link>
         <NavLink href="/tournaments" exact>
           Tournaments
         </NavLink>
+        <NavLink href="/players">Players</NavLink>
         {/* On phones this lives in the account menu instead. */}
         {signedIn && (
           <span className="hidden sm:contents">
@@ -33,7 +35,10 @@ export async function SiteHeader() {
             </span>
             <span className="hidden sm:inline">New tournament</span>
           </ButtonLink>
-          <ThemeToggle />
+          {/* On phones the theme switch is in the footer, to keep the header on one line. */}
+          <span className="hidden sm:contents">
+            <ThemeToggle />
+          </span>
           <UserMenu />
         </div>
       </nav>
@@ -44,6 +49,7 @@ export async function SiteHeader() {
 export function SiteFooter() {
   const links = [
     { href: "/tournaments", label: "Browse tournaments" },
+    { href: "/players", label: "Players" },
     { href: "/tournaments/new", label: "Create a tournament" },
     { href: "/dashboard", label: "My tournaments" },
   ];

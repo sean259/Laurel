@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import type { Format } from "./engine";
 import { computePlacements } from "./placements";
 
@@ -100,3 +101,18 @@ export function buildProfile(name: string, tournaments: ProfileTournament[]): Pr
     games: [...gameCounts.entries()].map(([game, events]) => ({ game, events })).sort((a, b) => b.events - a.events || a.game.localeCompare(b.game)),
   };
 }
+
+/** What profiles and the leaderboard load for each tournament. */
+export const PROFILE_SELECT = {
+  id: true,
+  name: true,
+  game: true,
+  format: true,
+  status: true,
+  teamSize: true,
+  createdAt: true,
+  participants: { select: { id: true, name: true, members: true, seed: true } },
+  matches: {
+    select: { participant1Id: true, participant2Id: true, score1: true, score2: true, winnerId: true, status: true, bye: true, bracket: true, round: true, nextMatchId: true, group: true, mvp: true },
+  },
+} satisfies Prisma.TournamentSelect;

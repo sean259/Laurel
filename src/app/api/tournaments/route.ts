@@ -11,6 +11,8 @@ export async function GET() {
     where: { visibility: "PUBLIC" },
     orderBy: { createdAt: "desc" },
     take: 50,
+    // Private to the owner: the Discord webhook would let anyone post in their channel.
+    omit: { discordWebhook: true, ownerId: true },
   });
   return NextResponse.json(tournaments);
 }

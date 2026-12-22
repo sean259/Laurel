@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { currentAccount } from "@/lib/access";
-import { buildProfile, type ProfileTournament } from "@/lib/profile";
+import { buildProfile, PROFILE_SELECT, type ProfileTournament } from "@/lib/profile";
 import { medalClass } from "@/lib/medals";
 import { Card } from "@/components/atoms/Card";
 import { EmptyState } from "@/components/molecules/EmptyState";
@@ -56,32 +56,7 @@ async function findTournaments(name: string): Promise<ProfileTournament[]> {
   if (ids.length === 0) return [];
   return db.tournament.findMany({
     where: { id: { in: ids.map((r) => r.id) } },
-    select: {
-      id: true,
-      name: true,
-      game: true,
-      format: true,
-      status: true,
-      teamSize: true,
-      createdAt: true,
-      participants: { select: { id: true, name: true, members: true, seed: true } },
-      matches: {
-        select: {
-          participant1Id: true,
-          participant2Id: true,
-          score1: true,
-          score2: true,
-          winnerId: true,
-          status: true,
-          bye: true,
-          bracket: true,
-          round: true,
-          nextMatchId: true,
-          group: true,
-          mvp: true,
-        },
-      },
-    },
+    select: PROFILE_SELECT,
   });
 }
 

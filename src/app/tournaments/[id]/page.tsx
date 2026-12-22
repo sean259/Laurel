@@ -49,6 +49,7 @@ import { TournamentHero } from "@/components/organisms/TournamentHero";
 import { OrganizerTabs, type OrganizerTab } from "@/components/organisms/OrganizerTabs";
 import { MvpBoard } from "@/components/organisms/MvpBoard";
 import { StreamOverlay } from "@/components/organisms/StreamOverlay";
+import { DiscordPanel } from "@/components/organisms/DiscordPanel";
 import { roundName } from "@/lib/round-name";
 import { finalsMvp, mvpLine, mvpTable } from "@/lib/mvp";
 
@@ -508,6 +509,7 @@ export default async function TournamentPage({ params }: Props) {
           .map((m) => ({ id: m.id, label: `${roundName(m, matches, format)}: ${names[m.participant1Id!]} vs ${names[m.participant2Id!]}${m.status === "COMPLETED" ? " (played)" : ""}` }))}
       />
       {shareable && <PlayerLinks tournamentId={tournament.id} players={linkPlayers} />}
+      {isOwner && <DiscordPanel tournamentId={tournament.id} connected={tournament.discordWebhook !== null} results={tournament.discordResults} />}
       {isOwner && <Helpers tournamentId={tournament.id} emails={tournament.helpers.map((h) => h.email)} />}
     </>
   );

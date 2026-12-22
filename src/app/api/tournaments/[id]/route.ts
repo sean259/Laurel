@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { promoteWaitlist } from "@/lib/waitlist";
+import { notifySignupsOpen } from "@/lib/discord-events";
 import { PRIVATE_SIGNUPS_ERROR, entriesError, isSquads, updateTournamentSchema } from "@/lib/validation";
 import { parsePoolLine, parseSquadLine, poolLine, squadLine, squadOf } from "@/lib/squads";
 import { denyUnlessOrganizer, denyUnlessOwner } from "@/lib/access";
@@ -187,6 +188,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
   // Removing entries or raising the limit can open spots: fill them from the waitlist.
   if (draft) await promoteWaitlist(db, id);
+  // Sign-ups just opened: tell the tournament's Discord channel.
+  if (registrationOpen === true && !tournament.registrationOpen && !nowPrivate) await notifySignupsOpen(db, id);
   return NextResponse.json({ ok: true });
 }
 

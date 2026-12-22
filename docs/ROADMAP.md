@@ -138,6 +138,7 @@ Browser ──fetch──▶ /api/... route ──Zod validate──▶ Prisma t
 - [x] Double elimination (winners and losers brackets, grand final with bracket reset)
 - [x] Swiss (pairing by record, avoid rematches, Buchholz tiebreak)
 - [ ] Group stage → playoffs (round-robin groups feed a single-elim bracket)
+- [x] Discord posting per tournament (sign-ups, start, announcements, results, final placements) and a Players page (leaderboard by titles/wins/MVPs, game filter, search)
 - [x] Player profiles (/players/<name>: titles, record, MVPs across public tournaments) and a stream overlay for OBS (scoreboard, bracket, standings, results)
 - [x] Organizer tabs (Overview · Players · Bracket · Settings), match MVPs, error alerts to Discord and /api/health
 - [x] Role-balanced random teams: players pick a role at sign-up; Mix teams spreads each role evenly

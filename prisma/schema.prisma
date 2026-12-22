@@ -76,6 +76,10 @@ model Tournament {
   rules                String?
   prizes               String[]         @default([])
   // A pinned message from the organizers, shown at the top of the tournament page
+  // Discord channel webhook (owner sets it); results and news are posted there. Never sent to browsers.
+  discordWebhook String?
+  // Post every match result, not only sign-ups, start, announcements and final results
+  discordResults Boolean @default(true)
   announcement         String?
   announcementAt       DateTime?
   // Entry fee shown to players (free text, e.g. "₱200 per team"); organizers tick who has paid

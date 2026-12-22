@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { denyUnlessOrganizer } from "@/lib/access";
 import { getDb } from "@/lib/db";
+import { notifyAnnouncement } from "@/lib/discord-events";
 import { ANNOUNCEMENT_MAX } from "@/lib/validation";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -17,7 +18,9 @@ export async function POST(req: Request, { params }: Ctx) {
   if (denied) return denied;
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
-  await getDb().tournament.update({ where: { id }, data: { announcement: parsed.data.text, announcementAt: new Date() } });
+  const db = getDb();
+  await db.tournament.update({ where: { id }, data: { announcement: parsed.data.text, announcementAt: new Date() } });
+  await notifyAnnouncement(db, id, parsed.data.text);
   return NextResponse.json({ ok: true });
 }
 

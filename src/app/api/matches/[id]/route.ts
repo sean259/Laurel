@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { denyUnlessOrganizer } from "@/lib/access";
 import { runMatchChange } from "@/lib/persist";
+import { getDb } from "@/lib/db";
+import { notifyResult } from "@/lib/discord-events";
 import { EngineError } from "@/lib/engine";
 import { submitScore } from "@/lib/report";
 import { matchBestOf, seriesError } from "@/lib/series";
@@ -17,7 +19,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   const { score1, score2 } = parsed.data;
 
-  return runMatchChange(id, (t) => {
+  const res = await runMatchChange(id, (t) => {
     const match = t.matches.find((m) => m.id === id);
     const problem = match && seriesError(matchBestOf(t, match, t.matches), score1, score2);
     if (problem) throw new EngineError(problem);
@@ -31,4 +33,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       options: t,
     });
   });
+  // Post the result (and the final placements, if that was the last match) to Discord.
+  if (res.ok) await notifyResult(getDb(), id);
+  return res;
 }

@@ -1,3 +1,4 @@
+import { notifyStarted } from "@/lib/discord-events";
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { denyUnlessOrganizer } from "@/lib/access";
@@ -46,6 +47,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     // Sign-ups close once the bracket exists.
     db.tournament.update({ where: { id }, data: { status: "IN_PROGRESS", registrationOpen: false, checkInOpen: false } }),
   ]);
+  await notifyStarted(db, id);
 
   return NextResponse.json({ ok: true });
 }
