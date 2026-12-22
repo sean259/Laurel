@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Format } from "@/lib/engine";
 import { FORMATS, VISIBILITIES, type Visibility } from "@/lib/formats";
+import { ADVANCE_OPTIONS, GROUP_COUNTS, groupsError } from "@/lib/groups";
 import { BEST_OF_OPTIONS, bestOfLabel } from "@/lib/series";
 import { GAMES, findGame, presetSummary, type GamePreset } from "@/lib/games";
 import { MAX_SUBS } from "@/lib/squads";
@@ -35,6 +36,9 @@ type Existing = {
   teamMode: TeamMode;
   bestOf: number;
   finalsBestOf: number | null;
+  groupCount: number;
+  advancePerGroup: number;
+  thirdPlace: boolean;
   registrationOpen: boolean;
   visibility: Visibility;
   started: boolean;
@@ -60,6 +64,10 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
   const [preset, setPreset] = useState<GamePreset | null>(null);
   const [bestOf, setBestOf] = useState(tournament?.bestOf ?? 1);
   const [finalsBestOf, setFinalsBestOf] = useState<number | null>(tournament?.finalsBestOf ?? null);
+  const [format, setFormat] = useState<Format>(tournament?.format ?? "SINGLE_ELIMINATION");
+  const [groupCount, setGroupCount] = useState(tournament?.groupCount ?? 2);
+  const [advancePerGroup, setAdvancePerGroup] = useState(tournament?.advancePerGroup ?? 2);
+  const [thirdPlace, setThirdPlace] = useState(tournament?.thirdPlace ?? false);
   const [registrationOpen, setRegistrationOpen] = useState(tournament?.registrationOpen ?? false);
   const [visibility, setVisibility] = useState<Visibility>(tournament?.visibility ?? "PUBLIC");
   const isPrivate = visibility === "PRIVATE";
@@ -70,6 +78,9 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
   const renamesValid = renames.every((r) => r.trim().length > 0);
   const enough = locked || signups || count >= minEntries(teamSize, teamMode);
   const listError = !locked && count > 0 ? entriesError(parse(players), teamSize, teamMode) : null;
+  // Bracket entries so far: players, squads, or the teams the pool would make.
+  const entryCount = teams && !squads ? teamCount(count, teamSize) : count;
+  const groupHint = format === "GROUPS" && entryCount >= 2 ? groupsError(entryCount, groupCount, advancePerGroup) : null;
 
   /** Picking a known game fills in its usual setup (everything stays editable). */
   function chooseGame(value: string) {
@@ -107,7 +118,7 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
     const body = {
       name: form.get("name"),
       game: editing ? game.trim() : game.trim() || undefined,
-      ...(!locked && { format: form.get("format"), teamSize, teamMode }),
+      ...(!locked && { format, teamSize, teamMode, groupCount, advancePerGroup, thirdPlace }),
       bestOf,
       finalsBestOf,
       registrationOpen: signups,
@@ -213,7 +224,8 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
                     type="radio"
                     name="format"
                     value={f.value}
-                    defaultChecked={(tournament?.format ?? "SINGLE_ELIMINATION") === f.value}
+                    checked={format === f.value}
+                    onChange={() => setFormat(f.value)}
                     className="peer sr-only"
                   />
                   <span
@@ -226,6 +238,45 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
               ))}
             </div>
           </fieldset>
+          {(format === "GROUPS" || format === "SINGLE_ELIMINATION") && (
+            <fieldset disabled={locked} className="mt-5 space-y-5">
+              <legend className="sr-only">Format settings</legend>
+              {format === "GROUPS" && (
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field label="Groups" hint="Entries are spread over the groups by seed, so groups are balanced.">
+                    <Select value={groupCount} onChange={(e) => setGroupCount(Number(e.target.value))}>
+                      {GROUP_COUNTS.map((n) => (
+                        <option key={n} value={n}>
+                          {n} groups (A–{"ABCDEFGH"[n - 1]})
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field
+                    label="Go through to the playoffs"
+                    hint={groupHint ?? `${groupCount * advancePerGroup} reach the playoffs.`}
+                  >
+                    <Select value={advancePerGroup} onChange={(e) => setAdvancePerGroup(Number(e.target.value))}>
+                      {ADVANCE_OPTIONS.map((n) => (
+                        <option key={n} value={n}>
+                          {n === 1 ? "Group winners" : `Top ${n} of each group`}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+              )}
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-line-hover has-[:checked]:border-accent-strong">
+                <input type="checkbox" checked={thirdPlace} onChange={(e) => setThirdPlace(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--c-accent-strong)]" />
+                <span>
+                  <span className="block text-sm font-semibold text-ink">Third-place match</span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-muted">
+                    The two semifinal losers play for third. Needs at least 4 in the {format === "GROUPS" ? "playoffs" : "bracket"}.
+                  </span>
+                </span>
+              </label>
+            </fieldset>
+          )}
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
             <Field label="Match length" hint={bestOf > 1 ? "Scores are games won, e.g. 2–1." : "Enter any score, e.g. 21–17."}>
               <Select value={bestOf} onChange={(e) => setBestOf(Number(e.target.value))}>
@@ -236,7 +287,7 @@ export function TournamentForm({ tournament }: { tournament?: Existing }) {
                 ))}
               </Select>
             </Field>
-            <Field label="Final" hint="Single and double elimination only.">
+            <Field label="Final" hint="Elimination brackets and playoffs only.">
               <Select value={finalsBestOf ?? 0} onChange={(e) => setFinalsBestOf(Number(e.target.value) || null)}>
                 <option value={0}>Same as other matches</option>
                 {BEST_OF_OPTIONS.filter((n) => n > 1).map((n) => (

@@ -13,6 +13,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       participantIds: t.participants.map((p) => p.id),
       matches: t.matches,
       matchId: id,
+      options: t,
     }),
   );
 }

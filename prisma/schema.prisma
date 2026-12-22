@@ -16,12 +16,15 @@ enum TournamentFormat {
   ROUND_ROBIN
   DOUBLE_ELIMINATION
   SWISS
+  GROUPS // round-robin groups, then single-elimination playoffs
 }
 
 enum MatchBracket {
   WINNERS // also used for single elimination, round robin and Swiss
   LOSERS // double elimination only
   GRAND_FINAL // double elimination only (round 2 = bracket reset)
+  GROUP // group stage of GROUPS (Match.group says which group); its playoffs use WINNERS
+  THIRD_PLACE // optional match between the semifinal losers (single elimination and playoffs)
 }
 
 enum TournamentStatus {
@@ -62,6 +65,11 @@ model Tournament {
   registrationClosesAt DateTime?
   // Check-in before the start: entries confirm they're here; the organizer removes no-shows
   checkInOpen          Boolean          @default(false)
+  // GROUPS format: how many groups, and how many from each go through to the playoffs
+  groupCount           Int              @default(2)
+  advancePerGroup      Int              @default(2)
+  // Single elimination and playoffs: the semifinal losers play for third place
+  thirdPlace           Boolean          @default(false)
   visibility           Visibility       @default(PUBLIC)
   // Match length: 1 = a single game, 3/5/7 = best-of series (scores are games won).
   // finalsBestOf overrides it for the final (and double-elimination grand final); null = same.
@@ -114,6 +122,7 @@ model Match {
   bracket            MatchBracket @default(WINNERS)
   round              Int
   position           Int
+  group              Int? // GROUP matches: 0 = Group A, 1 = Group B, ...
   participant1Id     String?
   participant2Id     String?
   score1             Int?

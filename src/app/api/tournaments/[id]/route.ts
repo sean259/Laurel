@@ -19,7 +19,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid input" }, { status: 400 });
   }
-  const { name, game, format, teamSize, teamMode, bestOf, finalsBestOf, registrationOpen, checkInOpen, visibility, maxEntries, registrationClosesAt, participants, previousParticipants } =
+  const { name, game, format, teamSize, teamMode, bestOf, finalsBestOf, groupCount, advancePerGroup, thirdPlace, registrationOpen, checkInOpen, visibility, maxEntries, registrationClosesAt, participants, previousParticipants } =
     parsed.data;
   const closesAt = registrationClosesAt ? new Date(registrationClosesAt) : registrationClosesAt; // Date, null (clear) or undefined
   if (closesAt && closesAt <= new Date()) {
@@ -93,6 +93,10 @@ export async function PATCH(req: Request, { params }: Ctx) {
         // Match length can change at any time; it applies to scores entered from then on.
         ...(bestOf !== undefined && { bestOf }),
         ...(finalsBestOf !== undefined && { finalsBestOf }),
+        // How the bracket is built: fixed once it exists.
+        ...(draft && groupCount !== undefined && { groupCount }),
+        ...(draft && advancePerGroup !== undefined && { advancePerGroup }),
+        ...(draft && thirdPlace !== undefined && { thirdPlace }),
         ...(visibility !== undefined && { visibility }),
         ...(maxEntries !== undefined && { maxEntries }),
         ...(closesAt !== undefined && { registrationClosesAt: closesAt }),

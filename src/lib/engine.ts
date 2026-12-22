@@ -1,16 +1,27 @@
 // Match engine: pure functions that move players through a bracket.
 // No database access. API routes load matches, call these, then save what changed.
 
-export type MatchBracket = "WINNERS" | "LOSERS" | "GRAND_FINAL";
+export type MatchBracket = "WINNERS" | "LOSERS" | "GRAND_FINAL" | "GROUP" | "THIRD_PLACE";
 export type MatchStatus = "PENDING" | "READY" | "COMPLETED";
 export type Slot = 1 | 2;
-export type Format = "SINGLE_ELIMINATION" | "DOUBLE_ELIMINATION" | "ROUND_ROBIN" | "SWISS";
+export type Format = "SINGLE_ELIMINATION" | "DOUBLE_ELIMINATION" | "ROUND_ROBIN" | "SWISS" | "GROUPS";
+
+/** Format settings beyond the format itself. */
+export type FormatOptions = {
+  /** Single elimination and playoffs: the semifinal losers play for third place. */
+  thirdPlace?: boolean;
+  /** GROUPS: number of groups, and how many from each go through to the playoffs. */
+  groupCount?: number;
+  advancePerGroup?: number;
+};
 
 export type EngineMatch = {
   id: string;
   bracket: MatchBracket;
   round: number;
   position: number;
+  /** GROUP matches: which group (0 = A). */
+  group: number | null;
   participant1Id: string | null;
   participant2Id: string | null;
   score1: number | null;
@@ -34,6 +45,7 @@ export function blankMatch(bracket: MatchBracket, round: number, position: numbe
     bracket,
     round,
     position,
+    group: null,
     participant1Id: null,
     participant2Id: null,
     score1: null,

@@ -2,6 +2,7 @@
 
 import type { Match, TournamentFormat } from "@prisma/client";
 import { useEffect, useRef, useState } from "react";
+import { groupName } from "@/lib/groups";
 import { matchBestOf } from "@/lib/series";
 import { Card } from "../atoms/Card";
 import { LaurelMark } from "../atoms/LaurelMark";
@@ -45,15 +46,44 @@ export function Bracket({ matches, names, format, series = { bestOf: 1, finalsBe
     );
   }
 
+  const knockoutLabel: Label = (i, n) => (i === n ? "Final" : i === n - 1 ? "Semifinals" : i === n - 2 ? "Quarterfinals" : `Round ${i}`);
+  const third = matches.filter((m) => m.bracket === "THIRD_PLACE");
+  const thirdSection = third.length > 0 && <Section title="Third place">{rounds(third, () => "Third-place match")}</Section>;
+
   if (format === "SINGLE_ELIMINATION") {
     return (
-      <Section title="Bracket">
-        {rounds(
-          matches,
-          (i, n) => (i === n ? "Final" : i === n - 1 ? "Semifinals" : i === n - 2 ? "Quarterfinals" : `Round ${i}`),
-          true,
-        )}
+      <div className="space-y-10">
+        <Section title="Bracket">{rounds(matches.filter((m) => m.bracket === "WINNERS"), knockoutLabel, true)}</Section>
+        {thirdSection}
+      </div>
+    );
+  }
+
+  if (format === "GROUPS") {
+    const playoffs = matches.filter((m) => m.bracket === "WINNERS");
+    const groupIds = [...new Set(matches.filter((m) => m.bracket === "GROUP").map((m) => m.group ?? 0))].sort((a, b) => a - b);
+    const groupSections = groupIds.map((g) => (
+      <Section key={g} title={`${groupName(g)} matches`}>
+        {rounds(matches.filter((m) => m.bracket === "GROUP" && m.group === g), (i) => `Round ${i}`)}
       </Section>
+    ));
+    return (
+      <div className="space-y-10">
+        {playoffs.length > 0 ? (
+          <>
+            <Section title="Playoffs">{rounds(playoffs, knockoutLabel, true)}</Section>
+            {thirdSection}
+          </>
+        ) : (
+          <section>
+            <SectionHeading title="Playoffs" />
+            <Card tone="outlined" className="text-center text-sm text-muted">
+              The playoff bracket is drawn automatically when the last group match is played.
+            </Card>
+          </section>
+        )}
+        {groupSections}
+      </div>
     );
   }
 

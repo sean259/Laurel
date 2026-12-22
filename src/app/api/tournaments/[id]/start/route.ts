@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { denyUnlessOwner } from "@/lib/access";
 import { generateInitialMatches } from "@/lib/report";
+import { groupsError } from "@/lib/groups";
 
 // Generates the bracket and moves the tournament from DRAFT to IN_PROGRESS.
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -24,7 +25,12 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error }, { status: 409 });
   }
 
-  const planned = generateInitialMatches(tournament.format, tournament.participants.map((p) => p.id));
+  const { format, groupCount, advancePerGroup, thirdPlace } = tournament;
+  if (format === "GROUPS") {
+    const problem = groupsError(tournament.participants.length, groupCount, advancePerGroup);
+    if (problem) return NextResponse.json({ error: `${problem} Change it in Edit.` }, { status: 409 });
+  }
+  const planned = generateInitialMatches(format, tournament.participants.map((p) => p.id), { groupCount, advancePerGroup, thirdPlace });
 
   await db.$transaction([
     db.match.createMany({ data: planned.map((m) => ({ ...m, tournamentId: id })) }),

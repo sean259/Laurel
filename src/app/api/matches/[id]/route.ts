@@ -28,6 +28,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       matchId: id,
       score1,
       score2,
+      options: t,
     });
   });
 }

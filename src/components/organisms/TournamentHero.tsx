@@ -13,6 +13,7 @@ export function TournamentHero({
   progress,
   champion,
   runnerUp,
+  third,
   actions,
   back = { href: "/tournaments", label: "All tournaments" },
 }: {
@@ -24,6 +25,8 @@ export function TournamentHero({
   champion?: string | null;
   /** Second place, shown beside the champion. */
   runnerUp?: string | null;
+  /** Third place, when a third-place match was played. */
+  third?: string | null;
   actions?: ReactNode;
   back?: { href: string; label: string };
 }) {
@@ -85,6 +88,12 @@ export function TournamentHero({
             <div className="border-white/15 sm:border-l sm:pl-8">
               <p className="text-xs font-semibold uppercase tracking-widest text-zinc-400">Runner-up</p>
               <p className="font-display text-xl font-semibold text-zinc-200">{runnerUp}</p>
+            </div>
+          )}
+          {third && (
+            <div className="border-white/15 sm:border-l sm:pl-8">
+              <p className="text-xs font-semibold uppercase tracking-widest text-zinc-400">Third place</p>
+              <p className="font-display text-lg font-semibold text-zinc-300">{third}</p>
             </div>
           )}
         </div>

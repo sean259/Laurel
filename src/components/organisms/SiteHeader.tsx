@@ -9,7 +9,7 @@ import { UserMenu } from "./UserMenu";
 export async function SiteHeader() {
   const signedIn = !!(await currentUser());
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-surface/85 backdrop-blur supports-[backdrop-filter]:bg-surface/70">
+    <header className="print:hidden sticky top-0 z-30 border-b border-line bg-surface/85 backdrop-blur supports-[backdrop-filter]:bg-surface/70">
       <nav aria-label="Main" className="mx-auto flex h-16 max-w-6xl items-center gap-1 px-4 sm:gap-3">
         <Link href="/" className="group mr-1 flex items-center gap-2.5 rounded-lg font-display text-xl font-semibold tracking-tight text-ink">
           <LaurelTile />
@@ -48,7 +48,7 @@ export function SiteFooter() {
     { href: "/dashboard", label: "My tournaments" },
   ];
   return (
-    <footer className="border-t border-line py-10">
+    <footer className="print:hidden border-t border-line py-10">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 text-sm sm:grid-cols-[1fr_auto] sm:items-end">
         <div>
           <Link href="/" className="inline-flex items-center gap-2.5 rounded-lg font-display text-lg font-semibold text-ink">

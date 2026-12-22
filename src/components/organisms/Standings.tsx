@@ -9,16 +9,21 @@ export function Standings({
   names,
   showBuchholz,
   entryLabel = "Player",
+  advance,
+  caption = "Standings, best first",
 }: {
   standings: Standing[];
   names: Record<string, string>;
   showBuchholz: boolean;
   entryLabel?: string;
+  /** Groups: how many go through; those rows are marked and a line separates them from the rest. */
+  advance?: number;
+  caption?: string;
 }) {
   return (
     <Card padding="none" radius="2xl" className="overflow-x-auto">
       <table className="w-full text-sm">
-        <caption className="sr-only">Standings, best first</caption>
+        <caption className="sr-only">{caption}</caption>
         <thead className="border-b border-line bg-canvas text-left text-xs uppercase tracking-wide text-muted">
           <tr>
             <th scope="col" className={th}>
@@ -60,8 +65,21 @@ export function Standings({
           {standings.map((s, i) => {
             const diff = s.scoreFor - s.scoreAgainst;
             return (
-              <tr key={s.participantId} className={i === 0 ? "bg-accent-soft" : "hover:bg-canvas"}>
-                <td className="px-4 py-2.5 tabular-nums text-subtle">{i + 1}</td>
+              <tr
+                key={s.participantId}
+                className={`${i === 0 ? "bg-accent-soft" : "hover:bg-canvas"} ${advance !== undefined && i === advance ? "border-t-2 border-dashed border-line-strong" : ""}`}
+              >
+                <td className="px-4 py-2.5 tabular-nums text-subtle">
+                  {advance !== undefined && i < advance ? (
+                    <span className="inline-flex items-center gap-1 font-semibold text-success" title="Goes through to the playoffs">
+                      {i + 1}
+                      <span aria-hidden>↑</span>
+                      <span className="sr-only">(goes through)</span>
+                    </span>
+                  ) : (
+                    i + 1
+                  )}
+                </td>
                 <th scope="row" className="px-4 py-2.5 text-left font-medium text-ink">
                   {names[s.participantId]}
                 </th>

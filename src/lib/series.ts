@@ -21,10 +21,12 @@ export function seriesError(bestOf: number, score1: number, score2: number): str
 
 type MatchLike = { bracket: string; round: number };
 
-/** The final: the last round of single elimination, or double elimination's grand final (and reset). */
+/** The final: the last round of single elimination or the playoffs, or double elimination's grand final (and reset). */
 export function isFinal(format: string, match: MatchLike, matches: MatchLike[]): boolean {
   if (format === "DOUBLE_ELIMINATION") return match.bracket === "GRAND_FINAL";
-  if (format === "SINGLE_ELIMINATION") return match.round === Math.max(...matches.map((m) => m.round));
+  if (format === "SINGLE_ELIMINATION" || format === "GROUPS") {
+    return match.bracket === "WINNERS" && match.round === Math.max(...matches.filter((m) => m.bracket === "WINNERS").map((m) => m.round));
+  }
   return false;
 }
 

@@ -21,6 +21,11 @@ export const FORMATS: { value: Format; label: string; description: string }[] = 
     label: "Swiss",
     description: "A few rounds where players with the same record face each other. Great for large fields.",
   },
+  {
+    value: "GROUPS",
+    label: "Groups, then playoffs",
+    description: "Round-robin groups, then the best of each group play a knockout bracket. How most leagues run.",
+  },
 ];
 
 export const formatLabel = (f: Format) => FORMATS.find((x) => x.value === f)?.label ?? f;

@@ -685,3 +685,14 @@
     animation: none;
   }
 }
+
+/* Printing (the poster page): plain white paper, no seasonal decorations. */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+  .season-fx {
+    display: none !important;
+  }
+}

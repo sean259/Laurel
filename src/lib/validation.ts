@@ -2,7 +2,11 @@ import { z } from "zod";
 import { parseSquadLine, squadsError } from "./squads";
 
 const name = z.string().trim().min(1, "Name is required").max(100);
-const format = z.enum(["SINGLE_ELIMINATION", "DOUBLE_ELIMINATION", "ROUND_ROBIN", "SWISS"]);
+const format = z.enum(["SINGLE_ELIMINATION", "DOUBLE_ELIMINATION", "ROUND_ROBIN", "SWISS", "GROUPS"]);
+// Groups format (see groups.ts) and the third-place match.
+const groupCount = z.number().int().min(2, "Use at least 2 groups").max(8, "At most 8 groups");
+const advancePerGroup = z.number().int().min(1).max(4, "At most 4 can go through from each group");
+const thirdPlace = z.boolean();
 const playerName = z.string().trim().min(1, "Enter a name").max(60, "Names can be up to 60 characters");
 export const MAX_ENTRIES = 256;
 // Entries are player names, or for squad tournaments "Team: Player, Player, …" lines (checked by entriesError).
@@ -47,6 +51,9 @@ export const createTournamentSchema = z
     teamMode: teamMode.default("RANDOM"),
     bestOf: bestOf.default(1),
     finalsBestOf: finalsBestOf.default(null),
+    groupCount: groupCount.default(2),
+    advancePerGroup: advancePerGroup.default(2),
+    thirdPlace: thirdPlace.default(false),
     registrationOpen: z.boolean().default(false),
     visibility: visibility.default("PUBLIC"),
     // Solo: the bracket entries in seed order. Teams: the pool of players to mix.
@@ -73,6 +80,9 @@ export const updateTournamentSchema = z.object({
   teamMode: teamMode.optional(),
   bestOf: bestOf.optional(),
   finalsBestOf: finalsBestOf.optional(),
+  groupCount: groupCount.optional(),
+  advancePerGroup: advancePerGroup.optional(),
+  thirdPlace: thirdPlace.optional(),
   registrationOpen: z.boolean().optional(),
   checkInOpen: z.boolean().optional(),
   visibility: visibility.optional(),

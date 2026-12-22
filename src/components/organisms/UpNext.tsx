@@ -1,9 +1,20 @@
 import type { Match } from "@prisma/client";
+import { groupName } from "@/lib/groups";
 import { LocalTime } from "../molecules/LocalTime";
 import { SectionHeading } from "../molecules/SectionHeading";
 
-const roundName = (m: Pick<Match, "bracket" | "round">) =>
-  m.bracket === "GRAND_FINAL" ? (m.round === 1 ? "Grand final" : "Bracket reset") : m.bracket === "LOSERS" ? `Losers R${m.round}` : `Round ${m.round}`;
+const roundName = (m: Pick<Match, "bracket" | "round" | "group">) =>
+  m.bracket === "GRAND_FINAL"
+    ? m.round === 1
+      ? "Grand final"
+      : "Bracket reset"
+    : m.bracket === "LOSERS"
+      ? `Losers R${m.round}`
+      : m.bracket === "GROUP"
+        ? `${groupName(m.group ?? 0)} · R${m.round}`
+        : m.bracket === "THIRD_PLACE"
+          ? "Third place"
+          : `Round ${m.round}`;
 
 /**
  * The schedule: matches the organizer gave a time or place that haven't been played yet, soonest

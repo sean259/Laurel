@@ -1,4 +1,5 @@
-import { blankMatch, EngineError, MatchSet, type EngineMatch, type Format } from "./engine";
+import { blankMatch, EngineError, MatchSet, type EngineMatch, type Format, type FormatOptions } from "./engine";
+import { generateGroupStage, generatePlayoffs } from "./groups";
 import { generateDoubleElimination, generateRoundRobin, generateSingleElimination } from "./bracket";
 import { pairSwissRound, swissRoundCount } from "./swiss";
 
@@ -9,12 +10,13 @@ export type ReportInput = {
   matchId: string;
   score1: number;
   score2: number;
+  options?: FormatOptions;
 };
 
 export type ReportResult = {
   winnerId: string;
   updated: EngineMatch[]; // existing matches that changed
-  created: EngineMatch[]; // new matches (Swiss next round, grand-final reset)
+  created: EngineMatch[]; // new matches (Swiss next round, grand-final reset, playoffs)
   tournamentCompleted: boolean;
 };
 
@@ -54,6 +56,15 @@ export function reportResult(input: ReportInput): ReportResult {
     }
   }
 
+  // Groups: when the last group match is played, draw the playoffs from the group tables.
+  if (input.format === "GROUPS" && m.bracket === "GROUP") {
+    const all = set.all();
+    const groupsDone = all.filter((x) => x.bracket === "GROUP").every((x) => x.status === "COMPLETED");
+    if (groupsDone && !all.some((x) => x.bracket !== "GROUP")) {
+      created.push(...generatePlayoffs(input.participantIds, all, input.options?.advancePerGroup ?? 2, input.options?.thirdPlace ?? false));
+    }
+  }
+
   const tournamentCompleted = [...set.all(), ...created].every((x) => x.status === "COMPLETED");
   return { winnerId, updated: set.changedMatches(), created, tournamentCompleted };
 }
@@ -86,6 +97,15 @@ export function undoResult(input: UndoInput): ChangeSet {
       throw new EngineError("A later round has already started. Undo those results first.");
     }
     later.forEach((x) => deleted.add(x.id));
+  }
+  // Groups: a group result decides who's in the playoffs, so unplayed playoffs are withdrawn
+  // (and drawn again when the group stage finishes).
+  if (input.format === "GROUPS" && m.bracket === "GROUP") {
+    const playoffs = set.all().filter((x) => x.bracket !== "GROUP");
+    if (playoffs.some((x) => x.status === "COMPLETED" && !x.bye)) {
+      throw new EngineError("The playoffs have started. Undo those results first.");
+    }
+    playoffs.forEach((x) => deleted.add(x.id));
   }
   if (m.bracket === "GRAND_FINAL" && m.round === 1) {
     const reset = set.all().find((x) => x.bracket === "GRAND_FINAL" && x.round === 2);
@@ -128,7 +148,9 @@ export function submitScore(input: ReportInput): ChangeSet & { winnerId: string 
   }
 
   const winnerId = input.score1 > input.score2 ? m.participant1Id : m.participant2Id;
-  if (winnerId === m.winnerId) {
+  // A changed group score can reorder the table even with the same winner, so redraw the playoffs.
+  const redraw = input.format === "GROUPS" && m.bracket === "GROUP" && input.matches.some((x) => x.bracket !== "GROUP");
+  if (winnerId === m.winnerId && !redraw) {
     return {
       winnerId,
       updated: [{ ...m, score1: input.score1, score2: input.score2 }],
@@ -165,10 +187,12 @@ export function applyChanges(matches: EngineMatch[], changes: Omit<ChangeSet, "t
 }
 
 /** The matches created when a tournament starts. `participantIds` must be in seed order. */
-export function generateInitialMatches(format: Format, participantIds: string[]): EngineMatch[] {
+export function generateInitialMatches(format: Format, participantIds: string[], options: FormatOptions = {}): EngineMatch[] {
   switch (format) {
     case "SINGLE_ELIMINATION":
-      return generateSingleElimination(participantIds);
+      return generateSingleElimination(participantIds, { thirdPlace: options.thirdPlace });
+    case "GROUPS":
+      return generateGroupStage(participantIds, options.groupCount ?? 2);
     case "DOUBLE_ELIMINATION":
       return generateDoubleElimination(participantIds);
     case "ROUND_ROBIN":

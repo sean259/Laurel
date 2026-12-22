@@ -11,6 +11,7 @@ import { Card } from "../atoms/Card";
 import { Input } from "../atoms/Input";
 import { CopyField } from "../molecules/CopyField";
 import { LocalTime } from "../molecules/LocalTime";
+import { QrCode } from "../molecules/QrCode";
 
 const PILL: Record<SignupState, { label: string; tone: string }> = {
   open: { label: "Open", tone: "bg-success-soft text-success" },
@@ -48,6 +49,7 @@ export function RegistrationPanel({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  const [showQr, setShowQr] = useState(false);
   const [limit, setLimit] = useState("");
   const [closeAt, setCloseAt] = useState("");
 
@@ -123,6 +125,22 @@ export function RegistrationPanel({
       {registrationOpen && (
         <div className="mt-4">
           <CopyField value={url} label="Sign-up link" />
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+            <button type="button" onClick={() => setShowQr(!showQr)} aria-expanded={showQr} className="rounded font-medium text-accent-ink hover:underline">
+              {showQr ? "Hide QR code" : "Show QR code"}
+            </button>
+            <a href={`/tournaments/${tournamentId}/poster`} target="_blank" rel="noopener" className="rounded font-medium text-muted hover:text-ink">
+              Printable poster ↗
+            </a>
+          </div>
+          {showQr && (
+            <div className="mt-3 flex flex-wrap items-center gap-4 rounded-2xl bg-surface-sunken p-4">
+              <QrCode value={url} title="QR code for the sign-up link" className="h-40 w-40 shrink-0 rounded-lg" />
+              <p className="max-w-56 text-sm text-muted">
+                Players scan this with their phone camera to open the sign-up page. Show it on a screen at the venue, or print the poster.
+              </p>
+            </div>
+          )}
         </div>
       )}
 

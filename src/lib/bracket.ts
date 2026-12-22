@@ -11,9 +11,12 @@ export function seedOrder(size: number): number[] {
   return order;
 }
 
-/** Single elimination. `participantIds` must be sorted by seed (index 0 = seed 1). */
-export function generateSingleElimination(participantIds: string[]): EngineMatch[] {
-  return buildElimination(participantIds, false);
+/**
+ * Single elimination. `participantIds` must be sorted by seed (index 0 = seed 1).
+ * With `thirdPlace` (and at least 4 entries) the semifinal losers also play for third.
+ */
+export function generateSingleElimination(participantIds: string[], { thirdPlace = false } = {}): EngineMatch[] {
+  return buildElimination(participantIds, false, thirdPlace);
 }
 
 /**
@@ -25,7 +28,7 @@ export function generateDoubleElimination(participantIds: string[]): EngineMatch
   return buildElimination(participantIds, true);
 }
 
-function buildElimination(participantIds: string[], double: boolean): EngineMatch[] {
+function buildElimination(participantIds: string[], double: boolean, thirdPlace = false): EngineMatch[] {
   if (participantIds.length < 2) throw new Error("Need at least 2 participants");
 
   const k = Math.ceil(Math.log2(participantIds.length)); // winners-bracket rounds
@@ -84,6 +87,15 @@ function buildElimination(participantIds: string[], double: boolean): EngineMatc
       all.push(...lb.flat());
     }
     all.push(gf);
+  }
+
+  // Third place: both semifinal losers drop into it. From 4 entries up both semifinals are real
+  // matches (byes only happen in round 1, and never take out a whole semifinal).
+  if (thirdPlace && !double && k >= 2 && participantIds.length >= 4) {
+    const third = blankMatch("THIRD_PLACE", 1, 0);
+    setLoser(wb[k - 2][0], third, 1);
+    setLoser(wb[k - 2][1], third, 2);
+    all.push(third);
   }
 
   // Work out which slots can never be filled (because of byes), so those matches resolve automatically.

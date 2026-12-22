@@ -138,6 +138,9 @@ Browser ──fetch──▶ /api/... route ──Zod validate──▶ Prisma t
 - [x] Double elimination (winners and losers brackets, grand final with bracket reset)
 - [x] Swiss (pairing by record, avoid rematches, Buchholz tiebreak)
 - [ ] Group stage → playoffs (round-robin groups feed a single-elim bracket)
+- [x] Groups, then playoffs: round-robin groups (2-8, snake-seeded), top 1-4 of each go to a single-elimination playoff drawn automatically
+- [x] Third-place match for single elimination and playoffs
+- [x] QR code for the sign-up link, and a printable poster page
 - [x] Check-in: entries confirm they're here from their personal link; organizer ticks people off and removes no-shows
 - [x] Match schedule: time and place (court, table, lobby code) per match, an "Up next" list, shown in My matches
 - [x] Sign-in form always gives feedback (email check, timeout, offline and no-JavaScript messages)

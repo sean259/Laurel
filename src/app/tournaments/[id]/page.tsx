@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { canView, currentUserId } from "@/lib/access";
 import { formatLabel, visibilityLabel } from "@/lib/formats";
-import { computeStandings, findChampion, findRunnerUp } from "@/lib/standings";
+import { computeStandings, findChampion, findRunnerUp, findThirdPlace } from "@/lib/standings";
+import { groupName, groupTables } from "@/lib/groups";
 import { swissRoundCount } from "@/lib/swiss";
 import { teamCount } from "@/lib/teams";
 import { isSquads, minPlayers } from "@/lib/validation";
@@ -154,6 +155,7 @@ export default async function TournamentPage({ params }: Props) {
     id: m.id,
     bracket: m.bracket,
     round: m.round,
+    group: m.group,
     p1: m.participant1Id,
     p2: m.participant2Id,
     s1: m.score1,
@@ -166,7 +168,9 @@ export default async function TournamentPage({ params }: Props) {
   }));
 
   const { bestOf, finalsBestOf } = tournament;
-  const finalsApply = format === "SINGLE_ELIMINATION" || format === "DOUBLE_ELIMINATION";
+  const finalsApply = format === "SINGLE_ELIMINATION" || format === "DOUBLE_ELIMINATION" || format === "GROUPS";
+  const groups = format === "GROUPS";
+  const knockout = format === "SINGLE_ELIMINATION" || groups;
   const matchLength =
     bestOf > 1 || (finalsBestOf && finalsApply)
       ? [bestOfLabel(bestOf) + (finalsBestOf && finalsApply && finalsBestOf !== bestOf ? ` · final Bo${finalsBestOf}` : "")]
@@ -177,6 +181,8 @@ export default async function TournamentPage({ params }: Props) {
     tournament.game ?? "Any game",
     teamGame ? `${teamSize}v${teamSize}${squads ? " squads" : ""}` : "Solo",
     ...matchLength,
+    ...(groups ? [`${tournament.groupCount} groups · ${tournament.advancePerGroup === 1 ? "winners" : `top ${tournament.advancePerGroup}`} go through`] : []),
+    ...(knockout && tournament.thirdPlace ? ["Third-place match"] : []),
     squads
       ? `${plural(participants.length, "team")} · ${plural(squadPlayers, "player")}`
       : plural(playerCount, "player") + (mixed ? ` · ${plural(participants.length, "team")}` : ""),
@@ -200,7 +206,7 @@ export default async function TournamentPage({ params }: Props) {
           done: canStart,
           action: signupsOpen ? undefined : editLink("Add squads"),
         },
-        { label: "Start the tournament", detail: `Sign-ups close and the ${formatLabel(format).toLowerCase()} bracket is generated.`, done: false, action: startButton },
+        { label: "Start the tournament", detail: groups ? "Sign-ups close and the groups are drawn." : `Sign-ups close and the ${formatLabel(format).toLowerCase()} bracket is generated.`, done: false, action: startButton },
       ]
     : teams
     ? [
@@ -227,7 +233,7 @@ export default async function TournamentPage({ params }: Props) {
         },
         {
           label: "Start the tournament",
-          detail: `Sign-ups close and the ${formatLabel(format).toLowerCase()} bracket is generated.`,
+          detail: groups ? "Sign-ups close and the groups are drawn." : `Sign-ups close and the ${formatLabel(format).toLowerCase()} bracket is generated.`,
           done: false,
           action: startButton,
         },
@@ -242,6 +248,7 @@ export default async function TournamentPage({ params }: Props) {
         progress={progress}
         champion={champion ? names[champion] : null}
         runnerUp={champion ? (names[findRunnerUp(format, ids, matches) ?? ""] ?? null) : null}
+        third={champion ? (names[findThirdPlace(matches) ?? ""] ?? null) : null}
         back={canManage ? { href: "/dashboard", label: "My tournaments" } : undefined}
         actions={
           <>
@@ -362,6 +369,29 @@ export default async function TournamentPage({ params }: Props) {
         <>
           <ReportsToConfirm reports={pendingReports} />
           <UpNext matches={matches} names={names} />
+          {groups && (
+            <section>
+              <SectionHeading
+                title="Groups"
+                description={`${tournament.advancePerGroup === 1 ? "Each group winner goes" : `The top ${tournament.advancePerGroup} of each group go`} through to the playoffs (marked ↑).`}
+              />
+              <div className="grid gap-6 lg:grid-cols-2">
+                {groupTables(ids, matches).map((t) => (
+                  <div key={t.group}>
+                    <h3 className="mb-2 font-display text-lg font-semibold text-ink">{groupName(t.group)}</h3>
+                    <Standings
+                      standings={t.standings}
+                      names={names}
+                      showBuchholz={false}
+                      entryLabel={teamGame ? "Team" : "Player"}
+                      advance={tournament.advancePerGroup}
+                      caption={`${groupName(t.group)} standings, best first`}
+                    />
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
           {hasStandings && (
             <section>
               <SectionHeading title="Standings" />

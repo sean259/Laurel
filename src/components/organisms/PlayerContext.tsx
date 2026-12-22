@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { groupName } from "@/lib/groups";
 import { playerLink, savePlayer, savedPlayers, setSavedPlayers } from "@/lib/player-store";
 import { useRouter } from "next/navigation";
 import { Button } from "../atoms/Button";
@@ -15,6 +16,7 @@ export type SlimMatch = {
   id: string;
   bracket: string;
   round: number;
+  group: number | null;
   p1: string | null;
   p2: string | null;
   s1: number | null;
@@ -180,7 +182,17 @@ export function PlayerProvider({
 }
 
 const roundName = (m: SlimMatch) =>
-  m.bracket === "GRAND_FINAL" ? (m.round === 1 ? "Grand final" : "Bracket reset") : m.bracket === "LOSERS" ? `Losers round ${m.round}` : `Round ${m.round}`;
+  m.bracket === "GRAND_FINAL"
+    ? m.round === 1
+      ? "Grand final"
+      : "Bracket reset"
+    : m.bracket === "LOSERS"
+      ? `Losers round ${m.round}`
+      : m.bracket === "GROUP"
+        ? `${groupName(m.group ?? 0)} · Round ${m.round}`
+        : m.bracket === "THIRD_PLACE"
+          ? "Third-place match"
+          : `Round ${m.round}`;
 
 /** A player's next match and their results so far, scores shown from their side. */
 function MyMatches({ participantId, matches, names }: { participantId: string; matches: SlimMatch[]; names: Record<string, string> }) {
